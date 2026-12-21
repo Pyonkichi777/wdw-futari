@@ -1,10 +1,35 @@
 {
-  "updatedAt": "2026-11-27T06:55:00+09:00",
+  "updatedAt": "2026-12-22T06:50:45+09:00",
   "trip": {
     "from": "2027-04-29",
     "to": "2027-05-07"
   },
   "items": [
+    {
+      "id": "2026-10-13-rose-and-crown-closure",
+      "publishedAt": "2026-10-13",
+      "title": "エプコットのローズ＆クラウンが2027年1月11日から休業。旅行中も休みの可能性",
+      "summary": "エプコットのイギリス館にあるレストラン「ローズ＆クラウン・ダイニングルーム」と隣のパブが、2027年1月11日から計画メンテナンスで休業する。公式サイトでは再開は「2027年のもっとあと（later in 2027）」とだけ書かれ、日付は未定。",
+      "impact": "low",
+      "category": "other",
+      "rideIds": [],
+      "period": {
+        "from": "2027-01-11",
+        "to": null
+      },
+      "overlapsTrip": "maybe",
+      "action": "エプコットの夕食の候補からは外しておき、行きたい場合は予約開始の前に公式で再開日を確認する",
+      "sources": [
+        {
+          "title": "公式｜Rose & Crown Dining Room",
+          "url": "https://disneyworld.disney.go.com/dining/epcot/rose-and-crown-dining-room/"
+        },
+        {
+          "title": "WDWMAGIC｜EPCOT Rose & Crown Refurbishment Updated: Both Pub and Dining Room Now Closing",
+          "url": "https://www.wdwmagic.com/dining/rose-and-crown-dining-room/news/13oct2026-epcot-rose-crown-closure-updated-both-pub-and-dining-room-now-closing.htm"
+        }
+      ]
+    },
     {
       "id": "2026-11-19-pirates-2027-refurb",
       "publishedAt": "2026-11-19",
@@ -199,10 +224,10 @@
     },
     {
       "id": "2026-11-02-tiana-refurb",
-      "publishedAt": "2026-11-02",
-      "title": "ティアナのバイユー・アドベンチャーが改装休止（12/18再開予定）",
-      "summary": "マジックキングダムのティアナのバイユー・アドベンチャーが2026年11月2日から改装で休止中。再開は12月18日の予定で、旅行より前に終わる見込み。",
-      "action": "旅行の時期には重ならないので対応は不要。再開日が延びたら見直す。",
+      "publishedAt": "2026-12-12",
+      "title": "ティアナのバイユー・アドベンチャーが改装を終えて再開",
+      "summary": "マジックキングダムのティアナのバイユー・アドベンチャーは2026年11月2日から改装で休止していたが、予定（12月18日）より6日早い12月12日に再開したと報じられている。公式サイトでも通常の営業時間が表示されている。",
+      "action": "対応は不要。ふつうに乗れる前提で計画してよい。",
       "impact": "low",
       "category": "ride",
       "rideIds": [
@@ -210,17 +235,17 @@
       ],
       "period": {
         "from": "2026-11-02",
-        "to": "2026-12-18"
+        "to": "2026-12-12"
       },
       "overlapsTrip": "no",
       "sources": [
         {
-          "title": "Tiana's Bayou Adventure Closing for Refurbishment Nov. 2 (WDWinfo)",
-          "url": "https://www.wdwinfo.com/news-stories/tianas-bayou-adventure-closing-for-refurbishment-nov-2/"
+          "title": "公式｜Tiana's Bayou Adventure",
+          "url": "https://disneyworld.disney.go.com/attractions/magic-kingdom/tianas-bayou-adventure/"
         },
         {
-          "title": "Disney World Sets Reopening Date for Tiana's Bayou Adventure (Blog Mickey)",
-          "url": "https://blogmickey.com/2026/10/disney-world-sets-reopening-date-for-tianas-bayou-adventure-following-refurbishment/"
+          "title": "Blog Mickey｜Tiana's Bayou Adventure Reopens Early From Refurbishment",
+          "url": "https://blogmickey.com/2026/12/tianas-bayou-adventure-reopens-early-from-refurbishment/"
         }
       ]
     },
