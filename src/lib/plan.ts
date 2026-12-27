@@ -19,6 +19,8 @@ export interface PlanItem {
   shop?: number;
   /** 終わった後、次の予定までにとる余裕（分。5〜120の5分刻み。なければ 15 分） */
   buffer?: number;
+  /** 図鑑から2人が手で入れたもの（合意リストになくても、片方が「乗らない」でも入れる。組み直しても残す） */
+  forced?: true;
 }
 
 export interface DayPlan {
@@ -362,6 +364,30 @@ export function moveItem(plan: Plan, rideId: string, to: { date: string; slot: S
   return { ...withExcluded(plan, excluded), days: days.map((d) => (d.date === to.date ? { ...d, items: sortItems([...d.items, item]) } : d)) };
 }
 
+/** 図鑑から「作戦に入れる」: 選んだ日・時間・乗り方に入れ、手で入れた印を付ける（すでに入っていれば移す） */
+export function addForced(plan: Plan, rideId: string, to: { date: string; slot: Slot; method: Method }): Plan {
+  const moved = moveItem(plan, rideId, to);
+  return { ...moved, days: moved.days.map((d) => (d.date === to.date ? { ...d, items: d.items.map((i) => (i.rideId === rideId ? { ...i, forced: true as const } : i)) } : d)) };
+}
+
+/** 作戦を組み直した後に、前の作戦で手で入れたもの（forced）を同じ日・時間・乗り方に戻す（組み直しで消さない） */
+export function keepForced(prev: Plan, next: Plan): Plan {
+  let out = next;
+  for (const d of prev.days) {
+    for (const it of d.items) {
+      if (!it.forced || !out.days.some((x) => x.date === d.date)) continue;
+      out = moveItem(out, it.rideId, { date: d.date, slot: it.slot, method: it.method });
+      out = {
+        ...out,
+        days: out.days.map((x) =>
+          x.date === d.date ? { ...x, items: x.items.map((i) => (i.rideId === it.rideId ? { ...i, ...it } : i)) } : x,
+        ),
+      };
+    }
+  }
+  return out;
+}
+
 /** お土産を見る時間として選べる分（プルダウン） */
 export const SHOP_OPTIONS = [5, 10, 15, 20, 25, 30] as const;
 const isShop = (v: unknown): v is number => typeof v === "number" && (SHOP_OPTIONS as readonly number[]).includes(v);
@@ -493,6 +519,7 @@ export function parsePlan(data: unknown): Plan {
                   ...(it.pinned === true ? { pinned: true as const } : {}),
                   ...(isShop(it.shop) ? { shop: it.shop } : {}),
                   ...(isBuffer(it.buffer) ? { buffer: it.buffer } : {}),
+                  ...(it.forced === true ? { forced: true as const } : {}),
                 },
               ];
             })

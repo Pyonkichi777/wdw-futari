@@ -12,7 +12,8 @@ import { ScrollTopButton, scrollToTop } from "./components/ScrollTopButton";
 import { Skyline } from "./components/Skyline";
 import { DiningScreen } from "./components/DiningScreen";
 import { PlanScreen } from "./components/PlanScreen";
-import { emptyPlan, type Plan } from "./lib/plan";
+import { addForced, emptyPlan, type Plan } from "./lib/plan";
+import { optimizePlan } from "./lib/route";
 import type { Checks } from "./lib/checks";
 import { Encyclopedia } from "./components/Encyclopedia";
 import { NewsProvider, useNews } from "./components/NewsContext";
@@ -266,7 +267,26 @@ function Main({ me, store, banner, onSwitch, switchLabel }: { me: PersonId; stor
         </p>
       )}
       <main className="content">
-        {tab === "zukan" && <Encyclopedia myVotes={votes[me]} focus={focus} onGoVote={(id) => jumpTo("vote", id)} />}
+        {tab === "zukan" && (
+          <Encyclopedia
+            myVotes={votes[me]}
+            focus={focus}
+            onGoVote={(id) => jumpTo("vote", id)}
+            plan={plan}
+            onAddToPlan={(id, to) => store.updatePlan((p) => ({ ...optimizePlan(addForced(p, id, to)), updatedBy: me, updatedAt: Date.now() })).catch(report)}
+            onGoPlan={(date) => {
+              // 作戦タブの「日程」でその日を開く（作戦タブは開くときに端末の記憶を読む）
+              try {
+                localStorage.setItem("wdw-futari:plan-view", "days");
+                localStorage.setItem("wdw-futari:plan-day", date);
+              } catch {
+                // 記憶できない端末では、作戦タブを開くだけ
+              }
+              setTab("plan");
+              window.scrollTo(0, 0);
+            }}
+          />
+        )}
         {tab === "zukan" && back && (
           <button className="back-button" onClick={goBack}>
             ← 作戦に戻る

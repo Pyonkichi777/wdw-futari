@@ -2,6 +2,8 @@ import { DATA_AS_OF, RIDES } from "../data/rides";
 import { voteLabel } from "../lib/consensus";
 import { applyFilters } from "../lib/listFilters";
 import type { Votes } from "../types";
+import type { Method, Plan, Slot } from "../lib/plan";
+import { PlanAdd } from "./PlanAdd";
 import { RideCard } from "./RideCard";
 import { useRideFocus, type RideFocus } from "./useRideFocus";
 import { ListFilterBar } from "./ListFilterBar";
@@ -12,10 +14,14 @@ interface Props {
   myVotes: Votes;
   focus: RideFocus | null;
   onGoVote: (rideId: string) => void;
+  /** 作戦（図鑑から好きな日に入れる） */
+  plan: Plan;
+  onAddToPlan: (rideId: string, to: { date: string; slot: Slot; method: Method }) => void;
+  onGoPlan: (date: string) => void;
 }
 
 /** A1 アトラクション図鑑 */
-export function Encyclopedia({ myVotes, focus, onGoVote }: Props) {
+export function Encyclopedia({ myVotes, focus, onGoVote, plan, onAddToPlan, onGoPlan }: Props) {
   const [filters, setFilters] = useListFilters("zukan");
   const lit = useRideFocus(focus);
   const { base, rides } = applyFilters(RIDES, filters, myVotes, focus?.rideId);
@@ -43,7 +49,9 @@ export function Encyclopedia({ myVotes, focus, onGoVote }: Props) {
               label: mine ? `⭐ 投票済み「${voteLabel(r, mine)}」を変える` : "⭐ これに投票する",
               onClick: () => onGoVote(r.id),
             }}
-          />
+          >
+            <PlanAdd ride={r} plan={plan} onAdd={(to) => onAddToPlan(r.id, to)} onGoPlan={onGoPlan} />
+          </RideCard>
           );
         })}
         {rides.length === 0 && <p className="empty">この条件に当てはまるものはありません。</p>}

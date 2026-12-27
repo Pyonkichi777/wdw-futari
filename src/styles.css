@@ -3966,3 +3966,54 @@ button.sched-tile:active .sched-icon { transform: scale(0.94); }
   font-size: 0.82rem;
   font-weight: 800;
 }
+
+/* ===== 図鑑: 作戦に入れる ===== */
+.plan-add {
+  margin: 8px 0 0;
+}
+.plan-add-btn {
+  width: 100%;
+  min-height: 44px;
+  border: 1.5px dashed var(--accent);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 800;
+}
+.plan-add-where,
+.plan-add-done {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.plan-add-done {
+  background: var(--ok-bg);
+  color: var(--ok-text);
+}
+.plan-add-box {
+  padding: 10px;
+  border-radius: 12px;
+  border: 1.5px solid var(--line);
+}
+.plan-add-help,
+.plan-add-note {
+  margin: 0 0 6px;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.pl-tags > .pl-forced {
+  background: #e3efff;
+  color: #1d64b8;
+}
+:root[data-theme="dark"] .pl-tags > .pl-forced { background: #1f3463; color: #a9c6ff; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .pl-tags > .pl-forced { background: #1f3463; color: #a9c6ff; }
+}

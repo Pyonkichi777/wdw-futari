@@ -22,6 +22,7 @@ import {
   SLOT_ORDER,
   buildPlan,
   moveItem,
+  keepForced,
   needsMultiPass,
   removeItem,
   removeItems,
@@ -85,7 +86,7 @@ const parkDayLabels = ITINERARY.filter((d) => d.park).map((d) => d.date);
 const dayLabel = (iso: string): string => parkDayLabels[TRIP.parkDays.indexOf(iso as (typeof TRIP.parkDays)[number])] ?? iso;
 
 /** その項目で選べる乗り方 */
-function methodsFor(r: Ride): Method[] {
+export function methodsFor(r: Ride): Method[] {
   if (r.kind === "dining") return ["meal"];
   if (r.kind === "show" || r.kind === "parade" || r.kind === "night") return ["show"];
   if (r.kind !== "ride") return ["standby"];
@@ -118,7 +119,8 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
   // どちらか1人でも「乗らない」と答えたものは、作戦に入れない（前に作った作戦からも外して表示・保存する）
   const vetoed = (id: string): boolean => isVetoed(votes, id);
   const items = useMemo(() => consensus.items.filter((c) => !isVetoed(votes, c.rideId)), [consensus, votes]);
-  const dropVetoed = (p: Plan): Plan => ({ ...p, days: p.days.map((d) => ({ ...d, items: d.items.filter((i) => !vetoed(i.rideId)) })) });
+  // 図鑑から手で入れたもの（forced）は、片方が「乗らない」でも外さない
+  const dropVetoed = (p: Plan): Plan => ({ ...p, days: p.days.map((d) => ({ ...d, items: d.items.filter((i) => i.forced || !vetoed(i.rideId)) })) });
   // 道順はいつも「近い順」（作った直後も、手で直した後も、前に保存した作戦も）
   const plan = useMemo(() => optimizePlan(dropVetoed(stored)), [stored, votes]);
   const save = (change: (p: Plan) => Plan): void => onUpdate((p) => ({ ...optimizePlan(dropVetoed(change(p))), updatedBy: me, updatedAt: Date.now() }));
@@ -147,9 +149,11 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
       ...(base.excluded ? { excluded: base.excluded } : {}),
       ...(base.fixedParks ? { fixedParks: base.fixedParks } : {}),
     });
+    // 図鑑から手で入れたものは、組み直しても同じ日・時間・乗り方に戻す
+    const kept = keepForced(cur, { ...p, days: p.days.map(routeDay) });
     return {
-      ...p,
-      days: p.days.map(routeDay),
+      ...kept,
+      days: kept.days.map(routeDay),
       ...(base.dropLow ? { dropLow: true as const } : {}),
       ...(base.keptLow ? { keptLow: base.keptLow } : {}),
     };
@@ -205,7 +209,7 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
 
   const isLow = (id: string): boolean => isLowPriority(votes, id);
   const lowIds = (date?: string): Set<string> =>
-    new Set(plan.days.filter((d) => !date || d.date === date).flatMap((d) => d.items.map((i) => i.rideId)).filter(isLow));
+    new Set(plan.days.filter((d) => !date || d.date === date).flatMap((d) => d.items.filter((i) => !i.forced).map((i) => i.rideId)).filter(isLow));
   const removeLow = (date?: string): void => {
     const ids = lowIds(date);
     if (ids.size === 0 && (date || plan.dropLow)) return;
@@ -1053,6 +1057,7 @@ function ItemLine({
           <span className={`pl-method m-${item.method}`}>{METHOD_SHORT[item.method]}</span>
           {reserved !== undefined && <span className={reserved ? "rsv done" : "rsv todo"}>{reserved ? "✓予約済み" : "要予約"}</span>}
           {item.suggested && <span className="pl-sug">おすすめ</span>}
+          {item.forced && <span className="pl-forced">手で追加</span>}
           {low && <span className="pl-low">💤</span>}
         </span>
       </span>
@@ -1132,6 +1137,7 @@ function ItemSheet({
           {reserved !== undefined && <li className={reserved ? "rsv done" : "rsv todo"}>{reserved ? "✓ 予約済み" : "要予約・まだ"}</li>}
           {low && <li>💤 2人とも「どちらでも」</li>}
           {item.suggested && <li>アプリのおすすめで追加</li>}
+          {item.forced && <li>図鑑から手で追加（組み直しても残る）</li>}
         </ul>
         {votes && <p className="sheet-votes">{votes}</p>}
         <div className="sheet-picks">
@@ -1167,7 +1173,7 @@ function ItemSheet({
   );
 }
 
-function ItemEditor({
+export function ItemEditor({
   ride,
   days,
   current,
