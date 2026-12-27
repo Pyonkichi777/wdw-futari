@@ -102,6 +102,17 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
   const [editing, setEditing] = useState<string | null>(null);
   const [here, setHere] = useState<ParkId | "HOTEL" | null>(null);
   const [leftOpen, setLeftOpen] = useState(false);
+  // 作戦タブの中の切り替え（日程／予約／調整）と、日程で見ている日。端末ごとに覚える
+  const [view, setViewState] = useState<PlanView>(readView);
+  const [selDate, setSelDateState] = useState<string | null>(() => readStored(DAY_KEY));
+  const setView = (v: PlanView): void => {
+    setViewState(v);
+    writeStored(VIEW_KEY, v);
+  };
+  const setSelDate = (d: string): void => {
+    setSelDateState(d);
+    writeStored(DAY_KEY, d);
+  };
   const today = todayInOrlando();
   // どちらか1人でも「乗らない」と答えたものは、作戦に入れない（前に作った作戦からも外して表示・保存する）
   const vetoed = (id: string): boolean => isVetoed(votes, id);
@@ -255,251 +266,369 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
   const left = unplaced(plan, items).filter((c) => !(plan.dropLow && isLow(c.rideId) && !kept.has(c.rideId)));
   const leftSA = left.filter((c) => c.rank === "S" || c.rank === "A");
 
+  // 日程で見る日: 選んだ日 → 旅行中なら今日 → 1日目
+  const sel = plan.days.find((d) => d.date === selDate) ?? plan.days.find((d) => d.date === today) ?? plan.days[0]!;
+  const selIndex = plan.days.indexOf(sel);
+  const redDates = new Set(reds.flatMap((w) => (w.date ? [w.date] : [])));
+  const dayWarnings = warnings.filter((w) => w.date === sel.date || (!w.date && w.level === "red"));
+  const rsvLeft = bookingSteps(plan, rideById, hours)
+    .flatMap((st) => st.tasks)
+    .filter((t) => checks[t.id] === undefined && t.kind !== "singleOptional").length;
+  const yellows = warnings.length - reds.length;
+  const openDay = (iso: string): void => {
+    setView("days");
+    setSelDate(iso);
+    requestAnimationFrame(() => document.getElementById("plan-views")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
+  const fixOne = (w: PlanWarning): void => {
+    if (w.fix) save((p) => applyFix(p, w.fix!));
+  };
+
   return (
     <section className="plan">
-      <ScheduleHero days={plan.days} today={today} onJump={(iso) => jumpTo(`plan-day-${iso}`)} />
-      <h2>5日間の作戦</h2>
-      <p className={pending ? "sync pending" : "sync ok"}>{pending ? "⏳ 送信待ち（電波が戻ると自動で相手に届きます）" : "☁ 2人で同期済み（どちらのスマホで変えても、もう一方にすぐ反映）"}</p>
-      {plan.updatedBy && plan.updatedAt && (
-        <p className="note">
-          最終更新: {plan.updatedBy === "toshi" ? "Toshi" : "妻"}（{new Date(plan.updatedAt).toLocaleString("ja-JP")}）
-        </p>
-      )}
-
-      <DayJump days={plan.days} today={today} reds={reds.length} left={left.length} onLeft={() => setLeftOpen(true)} />
-
-      <WhereNow plan={plan} onHere={setHere} />
-
-      <ReservationPanel plan={plan} checks={checks} onCheck={onCheck} onGotTime={onGotTime} votes={votes} onZukan={onZukan} hours={hours} />
-
-      {leftSA.length > 0 && (
-        <div className="left-sa">
-          <p>
-            📦 まだどの日にも入っていない: {(["S", "A"] as const).map((rk) => {
-              const n = leftSA.filter((c) => c.rank === rk);
-              return n.length > 0 ? `${rk} ${n.length}件（${n.map((c) => rideById(c.rideId)?.nameJa ?? c.rideId).join("、")}）` : null;
-            }).filter(Boolean).join(" ／ ")}
-          </p>
-          <small>日に入れるか、「見送る」かを2人で決めてください（勝手には入れません）</small>
-          <button
-            className="mini"
-            onClick={() => {
-              setLeftOpen(true);
-              requestAnimationFrame(() => document.getElementById("plan-left")?.scrollIntoView({ behavior: "smooth", block: "start" }));
-            }}
-          >
-            一覧で決める
-          </button>
-        </div>
-      )}
-
-      <div id="plan-check" className={reds.length > 0 ? "plan-check bad" : "plan-check ok"}>
-        <p className="plan-check-title">{reds.length > 0 ? `🔴 直すところが${reds.length}件あります` : "✅ 自動チェックで見つかった🔴はありません（時刻は目安。営業時間・上演時刻の確定はまだ）"}</p>
-        <ul>
-          {warnings.map((w, i) => (
-            <li key={i} className={`w-${w.level}`}>
-              {w.level === "red" ? "🔴" : "🟡"} {w.message}
-              {w.fix && (
-                <div className="fix">
-                  <span>💡 おすすめ: {w.fix.text}</span>
-                  <button className="mini" onClick={() => w.fix && save((p) => applyFix(p, w.fix!))}>
-                    この提案で直す
-                  </button>
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
-        {fixableReds > 1 && (
-          <button className="mini fix-all" onClick={() => save((p) => fixAllReds(p, items, rideById))}>
-            💡 おすすめどおりに🔴をまとめて直す（{fixableReds}件）
-          </button>
+      <ScheduleHero days={plan.days} today={today} onJump={openDay} />
+      <div className="plan-title-row">
+        <h2>作戦</h2>
+        <span className={pending ? "sync-dot pending" : "sync-dot ok"} title={pending ? "送信待ち（電波が戻ると自動で相手に届きます）" : "2人で同期済み"}>
+          {pending ? "⏳ 送信待ち" : "☁ 同期済み"}
+        </span>
+        {plan.updatedBy && plan.updatedAt && (
+          <small className="note">
+            最終更新 {plan.updatedBy === "toshi" ? "Toshi" : "妻"} {new Date(plan.updatedAt).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+          </small>
         )}
       </div>
 
-      <div className="plan-day rebuild-all" id="plan-rebuild">
-        <button className="primary" onClick={confirmRebuild}>
-          🔄 作戦を組み直す
-        </button>
-        <small className="note">
-          合意リストを変えたときなどに、作戦全体（日割り・乗り方・時刻・事前の予約）を自動で作り直します。手で直したところは元に戻るので、先に
-          <button
-            className="linkish"
-            onClick={() => {
-              const el = document.getElementById("plan-save");
-              if (el instanceof HTMLDetailsElement) el.open = true;
-              el?.scrollIntoView({ behavior: "smooth", block: "start" });
-            }}
-          >
-            💾 作戦の保存
+      <nav className="plan-views" id="plan-views" role="tablist" aria-label="作戦の切り替え">
+        {(
+          [
+            ["days", "📅 日程", reds.length > 0 ? <span className="pv-badge red">🔴{reds.length}</span> : null],
+            ["rsv", "🎟 予約", rsvLeft > 0 ? <span className="pv-badge">残り{rsvLeft}</span> : <span className="pv-badge ok">✓</span>],
+            ["tune", "⚙ 調整", stale ? <span className="pv-badge">🔄</span> : null],
+          ] as const
+        ).map(([id, label, badge]) => (
+          <button key={id} role="tab" aria-selected={view === id} className={view === id ? "pv on" : "pv"} onClick={() => setView(id)}>
+            {label}
+            {badge}
           </button>
-          をしておくと戻せます。1つずつ入れたいときは「📦 まだどの日にも入っていない」から入れられます。
-        </small>
-      </div>
+        ))}
+      </nav>
 
-      <details className="plan-day focus-panel" id="plan-focus">
-        <summary>
-          <strong>⭐ 本命パークの優先順位と混雑予想</strong>
-          <span className="note">{focusParks.length > 0 ? focusParks.map((p, i) => `${i + 1}.${PARK_SHORT[p]}`).join(" ") : "未設定"}</span>
-        </summary>
-        <FocusPicker value={focusParks} onChange={setFocusParks} plan={plan} crowd={crowd} fixed={plan.fixedParks ?? {}} onPick={pickPark} onClearFixed={clearFixed} />
-        <p className="note">優先順位を変えると、その場で作戦全体（日割り・乗り方・時刻・事前の予約）を組み直し、2人で共有します。手で直したところは元に戻ります（外したもの・予約のチェックは残ります）。</p>
-      </details>
-
-      <SnapshotPanel
-        me={me}
-        list={snapshots}
-        plan={plan}
-        onSave={(name, replace) => onSaveSnapshot({ id: newSnapshotId(), by: me, savedAt: Date.now(), name, plan: { ...plan, updatedBy: me, updatedAt: Date.now() } }, replace)}
-        onDelete={onDeleteSnapshot}
-        onRestore={(snap) => save(() => snap.plan)}
-      />
-
-      <PlanTextPanel plan={plan} checks={checks} hours={hours} />
-
-      <div className="plan-day buffer-all">
-        <label>
-          ⏳ 予定と予定の間の余裕を、すべての予定でまとめて
-          <select
-            value=""
-            onChange={(e) => {
-              const m = Number(e.target.value);
-              if (m && window.confirm(`すべての予定の後の余裕を${m}分にします（予定ごとに変えたものも上書き）。よろしいですか？`)) save((p) => setBufferAll(p, m));
-            }}
-          >
-            <option value="">選ぶ…</option>
-            {BUFFER_OPTIONS.map((m) => (
-              <option key={m} value={m}>
-                {m}分
-              </option>
+      {view === "days" && (
+        <>
+          <nav className="day-tabs" aria-label="日を選ぶ">
+            {plan.days.map((d) => (
+              <button
+                key={d.date}
+                aria-pressed={d === sel}
+                className={`day-tab park-${d.morningPark}${d === sel ? " on" : ""}${d.date === today ? " today" : ""}`}
+                onClick={() => setSelDate(d.date)}
+              >
+                <strong>{shortDay(d.date)}</strong>
+                <small>{PARK_SHORT[d.morningPark]}</small>
+                {redDates.has(d.date) && <span className="day-red" aria-label="直すところあり">●</span>}
+              </button>
             ))}
-          </select>
-        </label>
-        <small className="note">予定ごとの「⏳ 次までの余裕」で、1つずつ変えることもできます（5〜120分）。15分以上にすると、そこでトイレ・休憩もとれるとみなします。</small>
-      </div>
+          </nav>
 
-      {stale && (
-        <div className="stale-bar">
-          <p>
-            🔄 今の優先順位と最新の混雑予想なら、日割りは <strong>{stale.map((p, i) => `${shortDay(TRIP.parkDays[i] ?? "")} ${PARK_SHORT[p]}`).join("・")}</strong> がおすすめです（今の作戦と違います）
-          </p>
-          <button
-            className="primary"
-            onClick={confirmRebuild}
-          >
-            組み直す
-          </button>
-          <small>パークの日を手で変えた場合は、このままで構いません</small>
-        </div>
+          {/* 今いるパークは、オーランドにいる間だけ使う */}
+          {today >= TRIP.checkIn && today <= TRIP.lodgeCheckOut && <WhereNow plan={plan} onHere={setHere} />}
+
+          {stale && (
+            <div className="stale-bar">
+              <p>
+                🔄 今の優先順位と最新の混雑予想なら、日割りは <strong>{stale.map((p, i) => `${shortDay(TRIP.parkDays[i] ?? "")} ${PARK_SHORT[p]}`).join("・")}</strong> がおすすめです（今の作戦と違います）
+              </p>
+              <button className="primary" onClick={confirmRebuild}>
+                組み直す
+              </button>
+              <small>パークの日を手で変えた場合は、このままで構いません</small>
+            </div>
+          )}
+
+          {leftSA.length > 0 && (
+            <button
+              className="left-sa-line"
+              onClick={() => {
+                setLeftOpen(true);
+                requestAnimationFrame(() => document.getElementById("plan-left")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+              }}
+            >
+              📦 まだどの日にも入っていない{" "}
+              {(["S", "A"] as const)
+                .map((rk) => {
+                  const n = leftSA.filter((c) => c.rank === rk).length;
+                  return n > 0 ? `${rk} ${n}件` : null;
+                })
+                .filter(Boolean)
+                .join("・")}
+              <span aria-hidden="true">›</span>
+            </button>
+          )}
+
+          {dayWarnings.length > 0 && <WarningList warnings={dayWarnings} onFix={fixOne} />}
+
+          <DayCard
+            key={sel.date}
+            day={sel}
+            rankOf={rankOf}
+            voteText={voteText}
+            isLow={isLow}
+            lowCount={lowIds(sel.date).size}
+            onRemoveLow={() => removeLow(sel.date)}
+            checks={checks}
+            onUnpin={(id) => save((p) => unpinItem(p, id))}
+            onShop={(id, m) => save((p) => setShop(p, sel.date, id, m))}
+            onBuffer={(id, m) => save((p) => setBuffer(p, sel.date, id, m))}
+            editing={editing}
+            here={sel.date === today ? here : null}
+            onEdit={setEditing}
+            onParks={(parks) =>
+              // 朝のパークを変えたら「この日はこのパーク」として作戦全体を組み直す。夕方からのパーク（ホッパー）だけならその日だけ変える
+              parks.morningPark !== sel.morningPark ? pickPark(sel.date, parks.morningPark) : save((p) => setDayParks(p, sel.date, parks))
+            }
+            onMove={(id, to) => {
+              // 午前／午後を手で変えたものは固定（自動の「近い順」で入れ替えない）
+              const cur = sel.items.find((i) => i.rideId === id);
+              save((p) => moveItem(p, id, to, { pin: cur !== undefined && cur.slot !== to.slot }));
+              setEditing(null);
+            }}
+            onRemove={(id) => {
+              save((p) => removeItem(p, id, me));
+              setEditing(null);
+            }}
+            onZukan={onZukan}
+            crowd={crowd}
+            hours={hours}
+            days={plan.days}
+          />
+
+          <div className="day-pager">
+            {selIndex > 0 ? (
+              <button className="mini" onClick={() => openDay(plan.days[selIndex - 1]!.date)}>
+                ← {shortDay(plan.days[selIndex - 1]!.date)}
+              </button>
+            ) : (
+              <span />
+            )}
+            {selIndex < plan.days.length - 1 && (
+              <button className="mini" onClick={() => openDay(plan.days[selIndex + 1]!.date)}>
+                {shortDay(plan.days[selIndex + 1]!.date)} →
+              </button>
+            )}
+          </div>
+
+          {left.length > 0 && (
+            <details className="plan-day left-list" id="plan-left" open={leftOpen} onToggle={(e) => setLeftOpen(e.currentTarget.open)}>
+              <summary>
+                <strong>📦 どの日にも入っていないもの（{left.length}件）</strong>
+                <span className="note">{leftOpen ? "押すと閉じます" : "押すと開きます。押して日に入れられます"}</span>
+              </summary>
+              <ul className="plan-items">
+                {left.map((c) => {
+                  const r = rideById(c.rideId);
+                  if (!r) return null;
+                  return (
+                    <li key={c.rideId} id={`pi-left-${c.rideId}`}>
+                      <ItemRow ride={r} rank={c.rank} item={null} onZukan={() => onZukan(r.id, `pi-left-${r.id}`)} onClick={() => setEditing(editing === r.id ? null : r.id)} />
+                      <button
+                        className="mini skip-left"
+                        onClick={() => {
+                          if (window.confirm(`「${r.nameJa}」を今回は見送ります。「🗑 外したもの」に記録され、作り直しても入りません。いつでも戻せます。よろしいですか？`)) save((p) => skipUnplaced(p, c, rideById, me));
+                        }}
+                      >
+                        今回は見送る
+                      </button>
+                      {editing === r.id && (
+                        <ItemEditor
+                          ride={r}
+                          days={plan.days}
+                          current={null}
+                          onMove={(to) => {
+                            save((p) => moveItem(p, r.id, to));
+                            setEditing(null);
+                          }}
+                        />
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </details>
+          )}
+        </>
       )}
 
-      {lowIds().size > 0 && (
-        <div className="low-bar">
-          <span>
-            💤 2人とも「どちらでも」が <strong>{lowIds().size}件</strong> 入っています（優先度低）
-          </span>
-          <button className="mini" onClick={() => removeLow()}>
-            全部の日からまとめて外す
-          </button>
-        </div>
-      )}
-      {plan.dropLow && (
-        <div className="low-bar off">
-          <span>💤 「2人ともどちらでも」は外したままにする設定です（作り直しても、優先順位を変えても入りません）。戻したいものは「🗑 外したもの」から1つずつ戻せます</span>
-        </div>
+      {view === "rsv" && (
+        <>
+          <ReservationPanel plan={plan} checks={checks} onCheck={onCheck} onGotTime={onGotTime} votes={votes} onZukan={onZukan} hours={hours} />
+          <LightningLaneSheet plan={plan} />
+          <LightningLaneGuide />
+        </>
       )}
 
-      {plan.days.map((d) => (
-        <DayCard
-          key={d.date}
-          day={d}
-          rankOf={rankOf}
-          voteText={voteText}
-          isLow={isLow}
-          lowCount={lowIds(d.date).size}
-          onRemoveLow={() => removeLow(d.date)}
-          checks={checks}
-          onUnpin={(id) => save((p) => unpinItem(p, id))}
-          onShop={(id, m) => save((p) => setShop(p, d.date, id, m))}
-          onBuffer={(id, m) => save((p) => setBuffer(p, d.date, id, m))}
-          editing={editing}
-          here={d.date === today ? here : null}
-          onEdit={setEditing}
-          onParks={(parks) =>
-            // 朝のパークを変えたら「この日はこのパーク」として作戦全体を組み直す。夕方からのパーク（ホッパー）だけならその日だけ変える
-            parks.morningPark !== d.morningPark ? pickPark(d.date, parks.morningPark) : save((p) => setDayParks(p, d.date, parks))
-          }
-          onMove={(id, to) => {
-            // 午前／午後を手で変えたものは固定（自動の「近い順」で入れ替えない）
-            const cur = d.items.find((i) => i.rideId === id);
-            save((p) => moveItem(p, id, to, { pin: cur !== undefined && cur.slot !== to.slot }));
-            setEditing(null);
-          }}
-          onRemove={(id) => {
-            save((p) => removeItem(p, id, me));
-            setEditing(null);
-          }}
-          onZukan={onZukan}
-          crowd={crowd}
-          hours={hours}
-          days={plan.days}
-        />
-      ))}
+      {view === "tune" && (
+        <>
+          <div className="plan-day rebuild-all" id="plan-rebuild">
+            <button className="primary" onClick={confirmRebuild}>
+              🔄 作戦を組み直す
+            </button>
+            <small className="note">
+              合意リストを変えたときなどに、作戦全体（日割り・乗り方・時刻・事前の予約）を自動で作り直します。手で直したところは元に戻るので、先に
+              <button
+                className="linkish"
+                onClick={() => {
+                  const el = document.getElementById("plan-save");
+                  if (el instanceof HTMLDetailsElement) el.open = true;
+                  el?.scrollIntoView({ behavior: "smooth", block: "start" });
+                }}
+              >
+                💾 作戦の保存
+              </button>
+              をしておくと戻せます。1つずつ入れたいときは「📅 日程」の「📦 まだどの日にも入っていない」から入れられます。
+            </small>
+          </div>
 
-      {left.length > 0 && (
-        <details className="plan-day left-list" id="plan-left" open={leftOpen} onToggle={(e) => setLeftOpen(e.currentTarget.open)}>
-          <summary>
-            <strong>📦 どの日にも入っていないもの（{left.length}件）</strong>
-            <span className="note">{leftOpen ? "押すと閉じます" : "押すと開きます。押して日に入れられます"}</span>
-          </summary>
-          <ul className="plan-items">
-            {left.map((c) => {
-              const r = rideById(c.rideId);
-              if (!r) return null;
-              return (
-                <li key={c.rideId} id={`pi-left-${c.rideId}`}>
-                  <ItemRow ride={r} rank={c.rank} item={null} onZukan={() => onZukan(r.id, `pi-left-${r.id}`)} onClick={() => setEditing(editing === r.id ? null : r.id)} />
-                  <button
-                    className="mini skip-left"
-                    onClick={() => {
-                      if (window.confirm(`「${r.nameJa}」を今回は見送ります。「🗑 外したもの」に記録され、作り直しても入りません。いつでも戻せます。よろしいですか？`)) save((p) => skipUnplaced(p, c, rideById, me));
-                    }}
-                  >
-                    今回は見送る
-                  </button>
-                  {editing === r.id && (
-                    <ItemEditor
-                      ride={r}
-                      days={plan.days}
-                      current={null}
-                      onMove={(to) => {
-                        save((p) => moveItem(p, r.id, to));
-                        setEditing(null);
-                      }}
-                    />
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </details>
+          <details className="plan-day focus-panel" id="plan-focus">
+            <summary>
+              <strong>⭐ 本命パークの優先順位と混雑予想</strong>
+              <span className="note">{focusParks.length > 0 ? focusParks.map((p, i) => `${i + 1}.${PARK_SHORT[p]}`).join(" ") : "未設定"}</span>
+            </summary>
+            <FocusPicker value={focusParks} onChange={setFocusParks} plan={plan} crowd={crowd} fixed={plan.fixedParks ?? {}} onPick={pickPark} onClearFixed={clearFixed} />
+            <p className="note">優先順位を変えると、その場で作戦全体（日割り・乗り方・時刻・事前の予約）を組み直し、2人で共有します。手で直したところは元に戻ります（外したもの・予約のチェックは残ります）。</p>
+          </details>
+
+          <SnapshotPanel
+            me={me}
+            list={snapshots}
+            plan={plan}
+            onSave={(name, replace) => onSaveSnapshot({ id: newSnapshotId(), by: me, savedAt: Date.now(), name, plan: { ...plan, updatedBy: me, updatedAt: Date.now() } }, replace)}
+            onDelete={onDeleteSnapshot}
+            onRestore={(snap) => save(() => snap.plan)}
+          />
+
+          <PlanTextPanel plan={plan} checks={checks} hours={hours} />
+
+          <div className="plan-day buffer-all">
+            <label>
+              ⏳ 予定と予定の間の余裕を、すべての予定でまとめて
+              <select
+                value=""
+                onChange={(e) => {
+                  const m = Number(e.target.value);
+                  if (m && window.confirm(`すべての予定の後の余裕を${m}分にします（予定ごとに変えたものも上書き）。よろしいですか？`)) save((p) => setBufferAll(p, m));
+                }}
+              >
+                <option value="">選ぶ…</option>
+                {BUFFER_OPTIONS.map((m) => (
+                  <option key={m} value={m}>
+                    {m}分
+                  </option>
+                ))}
+              </select>
+            </label>
+            <small className="note">予定を押して出る板で、1つずつ変えることもできます（5〜120分）。15分以上にすると、そこでトイレ・休憩もとれるとみなします。</small>
+          </div>
+
+          {lowIds().size > 0 && (
+            <div className="low-bar">
+              <span>
+                💤 2人とも「どちらでも」が <strong>{lowIds().size}件</strong> 入っています（優先度低）
+              </span>
+              <button className="mini" onClick={() => removeLow()}>
+                全部の日からまとめて外す
+              </button>
+            </div>
+          )}
+          {plan.dropLow && (
+            <div className="low-bar off">
+              <span>💤 「2人ともどちらでも」は外したままにする設定です（作り直しても、優先順位を変えても入りません）。戻したいものは「🗑 外したもの」から1つずつ戻せます</span>
+            </div>
+          )}
+
+          <div id="plan-check" className={reds.length > 0 ? "plan-check bad" : "plan-check ok"}>
+            <p className="plan-check-title">
+              {reds.length > 0 ? `🔴 直すところが${reds.length}件あります` : "✅ 自動チェックで見つかった🔴はありません（時刻は目安。営業時間・上演時刻の確定はまだ）"}
+              {yellows > 0 && `　🟡 注意 ${yellows}件`}
+            </p>
+            <WarningList warnings={warnings} onFix={fixOne} bare />
+            {fixableReds > 1 && (
+              <button className="mini fix-all" onClick={() => save((p) => fixAllReds(p, items, rideById))}>
+                💡 おすすめどおりに🔴をまとめて直す（{fixableReds}件）
+              </button>
+            )}
+          </div>
+
+          <ExcludedList plan={plan} rankOf={rankOf} onRestore={(ids) =>
+              save((p) => {
+                const restored = ids.reduce((acc, id) => restoreItem(acc, id, (x) => rideById(x)?.park), p);
+                // 自分で戻した「どちらでも」は、作り直しても外さない
+                const back = ids.filter(isLow);
+                return back.length > 0 ? withKept(restored, [...new Set([...(restored.keptLow ?? []), ...back])]) : restored;
+              })
+            } />
+        </>
       )}
-
-      <ExcludedList plan={plan} rankOf={rankOf} onRestore={(ids) =>
-          save((p) => {
-            const restored = ids.reduce((acc, id) => restoreItem(acc, id, (x) => rideById(x)?.park), p);
-            // 自分で戻した「どちらでも」は、作り直しても外さない
-            const back = ids.filter(isLow);
-            return back.length > 0 ? withKept(restored, [...new Set([...(restored.keptLow ?? []), ...back])]) : restored;
-          })
-        } />
-
-      <LightningLaneSheet plan={plan} />
-      <LightningLaneGuide />
-
     </section>
   );
 }
+
+/** 自動チェックの🔴🟡と「この提案で直す」（日程ではその日の分、調整では全部） */
+function WarningList({ warnings, onFix, bare = false }: { warnings: readonly PlanWarning[]; onFix: (w: PlanWarning) => void; bare?: boolean }) {
+  const list = (
+    <ul>
+      {warnings.map((w, i) => (
+        <li key={i} className={`w-${w.level}`}>
+          {w.level === "red" ? "🔴" : "🟡"} {w.message}
+          {w.fix && (
+            <div className="fix">
+              <span>💡 おすすめ: {w.fix.text}</span>
+              <button className="mini" onClick={() => onFix(w)}>
+                この提案で直す
+              </button>
+            </div>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+  if (bare) return list;
+  const red = warnings.filter((w) => w.level === "red").length;
+  const yellow = warnings.length - red;
+  // 🔴は開いたまま、🟡だけなら件数だけ見せて押すと開く
+  return (
+    <details className={red > 0 ? "plan-check bad day-warn" : "plan-check day-warn"} open={red > 0}>
+      <summary>
+        {red > 0 && `🔴 直すところ ${red}件`}
+        {red > 0 && yellow > 0 && "・"}
+        {yellow > 0 && `🟡 この日の注意 ${yellow}件`}
+      </summary>
+      {list}
+    </details>
+  );
+}
+
+type PlanView = "days" | "rsv" | "tune";
+const VIEW_KEY = "wdw-futari:plan-view";
+const DAY_KEY = "wdw-futari:plan-day";
+function readStored(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function writeStored(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // 保存できない端末では、その場だけ覚える
+  }
+}
+const readView = (): PlanView => {
+  const v = readStored(VIEW_KEY);
+  return v === "rsv" || v === "tune" ? v : "days";
+};
 
 function DayCard({
   day,
@@ -1289,50 +1418,6 @@ function ReservationPanel({
 
 const shortDay = (iso: string): string => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;
 const PARK_SHORT: Record<ParkId, string> = { MK: "マジック", EP: "エプコット", HS: "スタジオ", AK: "アニマル" };
-
-/** 押すとその場所へ飛ぶ。閉じている折りたたみは開いてから飛ぶ */
-function jumpTo(id: string): void {
-  const el = document.getElementById(id);
-  if (!el) return;
-  if (el instanceof HTMLDetailsElement) el.open = true;
-  requestAnimationFrame(() => el.scrollIntoView({ behavior: "smooth", block: "start" }));
-}
-
-/** 日付ジャンプ（画面の上に貼りつく） */
-function DayJump({ days, today, reds, left, onLeft }: { days: readonly DayPlan[]; today: string; reds: number; left: number; onLeft: () => void }) {
-  return (
-    <nav className="day-jump" aria-label="日付へジャンプ">
-      {reds > 0 && (
-        <button className="jump red" onClick={() => jumpTo("plan-check")}>
-          🔴{reds}
-        </button>
-      )}
-      <button className="jump" onClick={() => jumpTo("plan-rsv")}>
-        📅予約
-      </button>
-      <button className="jump" onClick={() => jumpTo("plan-save")}>
-        💾保存
-      </button>
-      {days.map((d) => (
-        <button key={d.date} className={`jump park-${d.morningPark}${d.date === today ? " today" : ""}`} onClick={() => jumpTo(`plan-day-${d.date}`)}>
-          <strong>{`${Number(d.date.slice(5, 7))}/${Number(d.date.slice(8, 10))}`}</strong>
-          <small>{PARK_SHORT[d.morningPark]}</small>
-        </button>
-      ))}
-      {left > 0 && (
-        <button
-          className="jump"
-          onClick={() => {
-            onLeft();
-            jumpTo("plan-left");
-          }}
-        >
-          📦{left}
-        </button>
-      )}
-    </nav>
-  );
-}
 
 /** 取れた時刻を入れられる予約（食事・Single Pass・Multi Pass の事前予約） */
 const canTime = (t: { kind: string; rideIds: string[] }): boolean => (t.kind === "dining" || t.kind === "single" || t.kind === "multi") && t.rideIds.length > 0;

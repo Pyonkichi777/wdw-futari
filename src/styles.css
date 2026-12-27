@@ -2455,49 +2455,137 @@ button.glass {
 }
 
 /* 作戦: 日付ジャンプ（上に貼りつく） */
-.day-jump {
-  position: sticky;
-  top: 0;
-  z-index: 4;
+/* 作戦: 見出しの行（同期は小さく） */
+.plan-title-row {
   display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  margin: 6px -16px 10px;
-  padding: calc(8px + env(safe-area-inset-top)) 16px 8px;
-  background: color-mix(in srgb, var(--bg) 92%, transparent);
-  backdrop-filter: blur(8px);
-  border-bottom: 1px solid var(--line);
-  scrollbar-width: none;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 0 0 8px;
 }
-.day-jump::-webkit-scrollbar {
-  display: none;
+.plan-title-row h2 {
+  margin: 0;
 }
-.day-jump .jump {
-  flex: none;
+.sync-dot {
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.sync-dot.ok { color: #1d7a45; }
+.sync-dot.pending { color: #b36b00; }
+:root[data-theme="dark"] .sync-dot.ok { color: #9fe0b5; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .sync-dot.ok { color: #9fe0b5; }
+}
+/* 日程・予約・調整の切り替え */
+.plan-views {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  margin: 0 0 10px;
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--surface-2);
+}
+.plan-views .pv {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-width: 52px;
-  min-height: 44px;
-  padding: 4px 10px;
+  gap: 1px;
+  min-height: 48px;
+  padding: 4px;
+  border: none;
   border-radius: 12px;
-  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+.plan-views .pv.on {
   background: var(--surface);
   color: var(--text);
-  font-size: 0.82rem;
+  box-shadow: var(--shadow);
+}
+.pv-badge {
+  font-size: 0.62rem;
+  font-weight: 800;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+.pv-badge.red { background: #ffe1e8; color: #c22950; }
+.pv-badge.ok { background: var(--ok-bg); color: var(--ok-text); }
+/* 日を選ぶチップ（画面の上に貼りつく） */
+.day-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  margin: 0 -16px 10px;
+  padding: calc(8px + env(safe-area-inset-top)) 16px 8px;
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+}
+.day-tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 4px 2px;
+  border-radius: 12px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.85rem;
   line-height: 1.2;
 }
-.day-jump .jump small {
-  font-size: 0.68rem;
+.day-tab small {
+  font-size: 0.62rem;
   color: var(--muted);
 }
-.day-jump .jump.park-MK { border-bottom: 3px solid #4f8cff; }
-.day-jump .jump.park-EP { border-bottom: 3px solid #8e6bff; }
-.day-jump .jump.park-HS { border-bottom: 3px solid #ff4f6d; }
-.day-jump .jump.park-AK { border-bottom: 3px solid #2fa35a; }
-.day-jump .jump.today { outline: 2px solid var(--gold); }
-.day-jump .jump.red { color: #b3123d; font-weight: 800; }
+.day-tab.park-MK { border-bottom: 4px solid #4f8cff; }
+.day-tab.park-EP { border-bottom: 4px solid #8e6bff; }
+.day-tab.park-HS { border-bottom: 4px solid #ff4f6d; }
+.day-tab.park-AK { border-bottom: 4px solid #2fa35a; }
+.day-tab.on {
+  background: var(--navy);
+  border-color: var(--navy);
+  color: #fff;
+}
+.day-tab.on small {
+  color: var(--gold-soft);
+}
+.day-tab.today::after {
+  content: "今日";
+  position: absolute;
+  top: -7px;
+  padding: 0 5px;
+  border-radius: 6px;
+  font-size: 0.55rem;
+  background: var(--gold);
+  color: #2a1b5c;
+}
+.day-red {
+  position: absolute;
+  top: 2px;
+  right: 5px;
+  font-size: 0.6rem;
+  color: var(--must);
+}
+.day-warn {
+  margin: 0 0 10px;
+}
+.day-pager {
+  display: flex;
+  justify-content: space-between;
+  margin: 4px 0 14px;
+}
 .plan-day,
 .plan-check {
   scroll-margin-top: calc(72px + env(safe-area-inset-top));
@@ -3623,4 +3711,29 @@ button.sched-tile:active .sched-icon { transform: scale(0.94); }
 }
 .sheet-zukan {
   width: 100%;
+}
+.left-sa-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 44px;
+  margin: 0 0 10px;
+  padding: 8px 14px;
+  border: none;
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-align: left;
+}
+.day-warn > summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+.day-warn > ul {
+  margin-top: 6px;
 }
