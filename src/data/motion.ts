@@ -36,6 +36,7 @@ export const MOTION: Readonly<Record<string, Motion>> = {
   "frozen-sing-along": {"level": 0, "source": "estimate"},
   "little-mermaid-musical": {"level": 0, "source": "estimate"},
   "fantasmic": {"level": 0, "source": "estimate"},
+  "villains-unfairly-ever-after": {"level": 0, "source": "estimate"},
   "wonderful-world-animation": {"level": 0, "source": "estimate"},
   "disney-movie-magic": {"level": 0, "source": "estimate"},
   "magic-of-animation": {"level": 0, "source": "estimate"},

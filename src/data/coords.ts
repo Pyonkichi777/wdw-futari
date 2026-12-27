@@ -193,6 +193,8 @@ export const COORDS: Readonly<Record<string, readonly [number, number]>> = {
   "tiana": [28.419418, -81.58498],
   "tiki-room": [28.418226, -81.583738],
   "tower-of-terror": [28.359553, -81.559772],
+  // サンセット・ショーケース劇場（公式の地図データが取れなかったため、隣のロックンローラー・コースターの位置で代用。2026-12-27）
+  "villains-unfairly-ever-after": [28.359712, -81.56059],
   "toy-story-mania": [28.356404, -81.561894],
   "tree-of-life-awakenings": [28.357994, -81.590597],
   "tron": [28.419625, -81.577985],
