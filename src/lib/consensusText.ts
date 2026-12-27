@@ -17,7 +17,7 @@ const votesOf = (c: Candidate | undefined): string =>
 export function consensusToText(consensus: Consensus, candidates: readonly Candidate[], meals: AllMeals, rideById: (id: string) => Ride | undefined, now: Date): string {
   const byId = new Map(candidates.map((c) => [c.ride.id, c]));
   const lines: string[] = [];
-  lines.push("ぞうたんフロリダ上陸ツアー 合意リストの書き出し");
+  lines.push("ぞうたんディズニーツアー 合意リストの書き出し");
   lines.push(`書き出した日時: ${now.toLocaleString("ja-JP")}（これより後の変更は入っていません）`);
   lines.push(`状態: ${consensus.confirmed ? "2人で確定済み" : "まだ確定していない"}`);
   for (const rank of ["S", "A", "B"] as const) {
