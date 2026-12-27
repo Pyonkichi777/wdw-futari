@@ -416,8 +416,21 @@ export function reorderDay(day: DayPlan, rideId: string, to: number): DayPlan {
   const prev = rest[at - 1];
   const next = rest[at];
   const cur = day.items[from]!;
-  // 朝イチ（開園前入園）の後に置いたものは「午前」（朝イチの枠は開園前入園の1本だけ）
-  const slot: Slot = prev ? (prev.slot === "early" && cur.method !== "early" ? "am" : prev.slot) : next ? next.slot : cur.slot;
+  // 食事は動かしても朝食・昼食・夕食の区別を変えない（前の予定の枠に合わせると、昼食が「朝食」扱いになってしまう）
+  // 食事以外は前の予定の枠に合わせる。ただし朝イチ（開園前入園）の後は「午前」、昼食の後は「午後」、夕食の後は「夜」
+  // 先頭に置いたときは次の予定の枠に合わせる（次が昼食なら「午前」、夕食なら「午後」）
+  const after: Partial<Record<Slot, Slot>> = { early: "am", lunch: "pm", dinner: "night" };
+  const before: Partial<Record<Slot, Slot>> = { lunch: "am", dinner: "pm" };
+  const slot: Slot =
+    cur.method === "meal"
+      ? cur.slot
+      : prev
+        ? prev.slot === "early" && cur.method === "early"
+          ? "early"
+          : (after[prev.slot] ?? prev.slot)
+        : next
+          ? (before[next.slot] ?? next.slot)
+          : cur.slot;
   const { pinned: _p, ...base } = cur;
   const moved: PlanItem = { ...base, slot, ...(cur.method === "early" && slot !== "early" ? { method: "standby" as const } : {}) };
   const items = [...rest.slice(0, at), moved, ...rest.slice(at)];

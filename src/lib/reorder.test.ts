@@ -25,7 +25,8 @@ describe("予定を好きな位置へ動かす（並べ替え）", () => {
     expect(ids(d)).toEqual(["remy", "test-track", "soarin", "frozen", "park-space-220-lounge"]);
     expect(d.items[1]).toMatchObject({ rideId: "test-track", slot: "am" });
     expect(reorderDay(day, "test-track", 3).items[3]).toMatchObject({ rideId: "test-track", slot: "am" });
-    expect(reorderDay(day, "soarin", 3).items[3]).toMatchObject({ rideId: "soarin", slot: "lunch" });
+    // 昼食の後に置いた乗り物は「午後」
+    expect(reorderDay(day, "soarin", 3).items[3]).toMatchObject({ rideId: "soarin", slot: "pm" });
     expect(d.manualOrder).toBe(true);
   });
 
@@ -33,6 +34,16 @@ describe("予定を好きな位置へ動かす（並べ替え）", () => {
     const d = reorderDay(day, "remy", 2);
     expect(d.items[2]).toMatchObject({ rideId: "remy", slot: "am", method: "standby" });
     expect(reorderDay(day, "frozen", 0).items[0]).toMatchObject({ rideId: "frozen", slot: "early" });
+  });
+
+  it("食事は動かしても朝食・昼食・夕食の区別を変えない（午前の予定の後に動かしても昼食のまま）", () => {
+    const d = reorderDay(day, "park-space-220-lounge", 2);
+    expect(ids(d)).toEqual(["remy", "soarin", "park-space-220-lounge", "frozen", "test-track"]);
+    expect(d.items[2]).toMatchObject({ rideId: "park-space-220-lounge", slot: "lunch", method: "meal" });
+    // 先頭の乗り物の前に動かしても昼食のまま。昼食の前の先頭に置いた乗り物は「午前」
+    expect(reorderDay(day, "park-space-220-lounge", 0).items[0]).toMatchObject({ slot: "lunch" });
+    const lunchFirst = reorderDay(day, "park-space-220-lounge", 0);
+    expect(reorderDay(lunchFirst, "test-track", 0).items[0]).toMatchObject({ rideId: "test-track", slot: "am" });
   });
 
   it("並べた順に時刻が計算し直される（前に動かしたものは早く、後ろは遅く）", () => {
