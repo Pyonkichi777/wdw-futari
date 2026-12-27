@@ -946,8 +946,10 @@ const BASE_RIDES: readonly Ride[] = [
     singleRider: false,
     inTokyo: false,
     earlyEntry: false,
-    description: "ディズニーの名曲と花火で、世界の人々のつながりを描くエプコットの夜のショー。",
-    caution: "上演時刻は出発の1〜2ヶ月前に確認",
+    description: "ディズニーの名曲と花火で、世界の人々のつながりを描くエプコットの夜のショー。閉園の時刻ごろに1回だけ上演する。",
+    caution: "上演時刻は出発の1〜2ヶ月前に確認（2026年の例: 7月は21:00、秋のフェスティバル中は21:15。5月は21:00の見込み）",
+    showAt: "21:00",
+    showAtClose: true,
   },
   {
     id: "heartbeat-of-freedom",

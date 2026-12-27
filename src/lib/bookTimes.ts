@@ -154,8 +154,12 @@ export function dayTimes(
     }
     if (ride.kind === "night" || ride.kind === "parade" || ride.kind === "show") {
       // 上演時刻はまだ公式のものを取り込めていないので、仮置き（夜のショーは暗くなってから 20:30 頃）。最遅の場合でも間に合う回に
-      const at = ride.kind === "night" ? Math.max(ceil30(t), 20 * 60 + 30, ceil30(tw)) : Math.max(ceil10(t), ceil10(tw));
-      out.set(ride.id, { at, arrive: t, end: at + minutes, text: `${clock(at)}頃（上演時刻は仮置き。当日アプリで確認）`, tentative: true });
+      // 夜のショー: 閉園の時刻に上演するもの（ルミナスなど）は、公式の営業時間が出ていればその日の閉園時刻。なければ仮の時刻（なければ 20:30）
+      const closeAt = ride.showAtClose ? hours?.days[day.date]?.[ride.park]?.close : undefined;
+      const showAt = closeAt ? toMinutes(closeAt) : ride.showAt ? toMinutes(ride.showAt) : 20 * 60 + 30;
+      const at = ride.kind === "night" ? Math.max(ceil30(t), showAt, ceil30(tw)) : Math.max(ceil10(t), ceil10(tw));
+      const note = closeAt && at === showAt ? "公式の閉園時刻。上演時刻は当日アプリで確認" : "上演時刻は仮置き。当日アプリで確認";
+      out.set(ride.id, { at, arrive: t, end: at + minutes, text: `${clock(at)}頃（${note}）`, tentative: true });
       t = at + minutes;
       tw = at + minutes;
       continue;

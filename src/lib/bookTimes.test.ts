@@ -1,3 +1,4 @@
+import type { HoursFeed } from "./hours";
 import { describe, expect, it } from "vitest";
 import { rideById } from "../data/rides";
 import type { DayPlan } from "./plan";
@@ -154,5 +155,29 @@ describe("取れた予約: 最遅だと間に合わない場合", () => {
     const h = timeHints(d, rideById, null, new Map([["peter-pan", got]]));
     expect(h.get("peter-pan")?.late).toBeUndefined();
     expect(h.get("peter-pan")?.worstLate).toBe(true);
+  });
+});
+
+describe("夜のショーの上演時刻（ルミナス）", () => {
+  const day: DayPlan = {
+    date: "2027-05-01",
+    morningPark: "EP",
+    eveningPark: "EP",
+    rest: { mode: "none" },
+    items: [
+      { rideId: "remy", slot: "early", method: "early" },
+      { rideId: "luminous", slot: "night", method: "show" },
+    ],
+  };
+  it("公式の時刻が出るまでは 21:00（ほかの夜のショーは 20:30 のまま）", () => {
+    expect(dayTimes(day, rideById).hints.get("luminous")!.at).toBe(21 * 60);
+    const mk: DayPlan = { ...day, morningPark: "MK", eveningPark: "MK", items: [{ rideId: "seven-dwarfs", slot: "early", method: "early" }, { rideId: "happily-ever-after", slot: "night", method: "show" }] };
+    expect(dayTimes(mk, rideById).hints.get("happily-ever-after")!.at).toBe(20 * 60 + 30);
+  });
+  it("公式の営業時間が出たら、その日のエプコットの閉園時刻に合わせる", () => {
+    const hours: HoursFeed = { source: { name: "テスト", url: "" }, fetchedAt: "2027-04-01", days: { "2027-05-01": { EP: { open: "09:00", close: "21:30" } } } };
+    const h = dayTimes(day, rideById, hours).hints.get("luminous")!;
+    expect(h.at).toBe(21 * 60 + 30);
+    expect(h.text).toContain("公式の閉園時刻");
   });
 });

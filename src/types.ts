@@ -73,6 +73,10 @@ export interface Ride {
   greet?: { characters: string; style: GreetStyle };
   /** キャラクターダイニングのときだけ */
   dining?: DiningInfo;
+  /** 夜のショーの仮の上演時刻（"21:00"。公式の時刻が出るまでの目安）。なければ 20:30 */
+  showAt?: string;
+  /** 閉園の時刻に上演する夜のショー（公式の営業時間が出たら、その日の閉園時刻に合わせる） */
+  showAtClose?: true;
 }
 
 export interface Park {
