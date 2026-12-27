@@ -149,6 +149,10 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
       return fp.length > 0 ? { ...rest, focusParks: fp } : rest;
     });
   const generate = (): void => save((cur) => rebuild(cur, focusParks));
+  /** 確認してから作戦全体を組み直す（いつでも押せるボタンと、日割りがおすすめと違うときの帯で共通） */
+  const confirmRebuild = (): void => {
+    if (window.confirm("合意リスト・最新の混雑予想・本命パークの優先順位で、作戦全体を組み直します。手で直したところは元に戻ります（外したもの・予約のチェックは残ります）。元に戻せるよう、先に「💾 作戦の保存」で今の作戦を保存しておくと安心です。組み直しますか？")) generate();
+  };
   /** 「この日はこのパーク」を2人で決める（もう一度押すと自動に戻す）。決めたら作戦全体を組み直す */
   const pickPark = (date: string, park: ParkId): void =>
     save((cur) => {
@@ -311,6 +315,26 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
         )}
       </div>
 
+      <div className="plan-day rebuild-all" id="plan-rebuild">
+        <button className="primary" onClick={confirmRebuild}>
+          🔄 作戦を組み直す
+        </button>
+        <small className="note">
+          合意リストを変えたときなどに、作戦全体（日割り・乗り方・時刻・事前の予約）を自動で作り直します。手で直したところは元に戻るので、先に
+          <button
+            className="linkish"
+            onClick={() => {
+              const el = document.getElementById("plan-save");
+              if (el instanceof HTMLDetailsElement) el.open = true;
+              el?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }}
+          >
+            💾 作戦の保存
+          </button>
+          をしておくと戻せます。1つずつ入れたいときは「📦 まだどの日にも入っていない」から入れられます。
+        </small>
+      </div>
+
       <details className="plan-day focus-panel" id="plan-focus">
         <summary>
           <strong>⭐ 本命パークの優先順位と混雑予想</strong>
@@ -359,9 +383,7 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
           </p>
           <button
             className="primary"
-            onClick={() => {
-              if (window.confirm("最新の混雑予想と優先順位で、作戦全体を組み直します。手で直したところは元に戻ります（外したもの・予約のチェックは残ります）。よろしいですか？")) generate();
-            }}
+            onClick={confirmRebuild}
           >
             組み直す
           </button>
