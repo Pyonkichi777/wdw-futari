@@ -7,6 +7,7 @@ import { PARKS, parkName } from "../data/parks";
 import { rideById } from "../data/rides";
 import { ITINERARY, TRIP } from "../data/trip";
 import { ScheduleHero } from "./ScheduleHero";
+import { nextAction, type NextAction } from "../lib/nextAction";
 import { lightningLaneOpensJst } from "../lib/dining";
 import {
   unpinItem,
@@ -287,6 +288,7 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
   return (
     <section className="plan">
       <ScheduleHero days={plan.days} today={today} onJump={openDay} />
+      <NextCard action={nextAction(new Date(), plan, checks, rideById, hours)} onRsv={() => setView("rsv")} onDay={openDay} />
       <div className="plan-title-row">
         <h2>作戦</h2>
         <span className={pending ? "sync-dot pending" : "sync-dot ok"} title={pending ? "送信待ち（電波が戻ると自動で相手に届きます）" : "2人で同期済み"}>
@@ -570,6 +572,69 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
       )}
     </section>
   );
+}
+
+/** 作戦タブの一番上の「次にやること」（出発前は予約、旅行中はその日の次の予定） */
+function NextCard({ action, onRsv, onDay }: { action: NextAction | null; onRsv: () => void; onDay: (iso: string) => void }) {
+  if (!action) return null;
+  switch (action.kind) {
+    case "booking":
+      return (
+        <div className="next-card">
+          <p className="next-label">👉 次にやること</p>
+          <p className="next-title">{action.title}</p>
+          <p className="next-when">
+            🕗 {action.when}
+            {action.daysLeft !== null && <span className="next-left">{action.daysLeft > 0 ? `あと${action.daysLeft}日` : "受付中"}</span>}
+          </p>
+          <button className="next-go" onClick={onRsv}>
+            🎟 予約を見る（残り{action.left}件）
+          </button>
+        </div>
+      );
+    case "ready":
+      return (
+        <div className="next-card ok">
+          <p className="next-label">✅ 事前の予約・購入はすべて済み</p>
+          <p className="next-title">出発まで あと{action.daysLeft}日</p>
+          <button className="next-go" onClick={onRsv}>
+            🎟 予約を見直す
+          </button>
+        </div>
+      );
+    case "next":
+      return (
+        <div className="next-card trip">
+          <p className="next-label">👉 次は</p>
+          <p className="next-title">{action.name}</p>
+          <p className="next-when">
+            🕐 {action.time}・{action.method}
+            {action.after > 0 && <span className="next-left">今日はこのあと{action.after}件</span>}
+          </p>
+          <button className="next-go" onClick={() => onDay(action.date)}>
+            📅 今日の日程を見る
+          </button>
+        </div>
+      );
+    case "dayDone":
+      return (
+        <div className="next-card trip">
+          <p className="next-label">🌙 今日の予定はおしまい</p>
+          <p className="next-title">🏨 {action.hotel}頃 ホテル着の予定。おつかれさま！</p>
+          <button className="next-go" onClick={() => onDay(action.date)}>
+            📅 今日の日程を見る
+          </button>
+        </div>
+      );
+    case "travel":
+      return (
+        <div className="next-card trip">
+          <p className="next-label">📅 {action.label}</p>
+          <p className="next-title">{action.plan}</p>
+          {action.stay && <p className="next-when">🛏 今夜: {action.stay}</p>}
+        </div>
+      );
+  }
 }
 
 /** 自動チェックの🔴🟡と「この提案で直す」（日程ではその日の分、調整では全部） */
@@ -1304,10 +1369,6 @@ function ReservationPanel({
   const match = (t: (typeof all)[number]): boolean =>
     need === "ALL" ? true : t.kind === "prep" ? false : need === "optional" ? t.kind === "singleOptional" : t.kind !== "singleOptional" && t.need === need;
   const countOf = (f: NeedFilter): number => (f === "ALL" ? all.length : f === "optional" ? all.filter((t) => t.kind === "singleOptional").length : all.filter((t) => t.kind !== "singleOptional" && t.need === f).length);
-  const todo = steps.flatMap((st) => st.tasks).filter((t) => checks[t.id] === undefined && t.kind !== "singleOptional");
-  const next = todo[0];
-  const nextStep = next ? steps.find((st) => st.tasks.includes(next)) : undefined;
-  const nextLeft = nextStep?.at ? daysUntil(nextStep.at) : null;
   // 予約する順番の番号は、済んだものを含めた通し番号（順番が変わらないように）
   const orderOf = new Map(steps.flatMap((st) => st.tasks).map((t, k) => [t.id, k + 1]));
   type Task = (typeof steps)[number]["tasks"][number];
@@ -1367,22 +1428,6 @@ function ReservationPanel({
   const firstOpen = steps.find((st) => st.tasks.some((t) => checks[t.id] === undefined && t.kind !== "singleOptional"))?.id;
   return (
     <div className="rsv-view" id="plan-rsv">
-      <div className={next ? "rsv-next-card" : "rsv-next-card done"}>
-        {next ? (
-          <>
-            <p className="rsv-next-label">👉 次にやること</p>
-            <p className="rsv-next-title">{next.title}</p>
-            <p className="rsv-next-when">
-              🕗 {nextStep?.when}
-              {nextLeft !== null && <span className="rsv-left">{nextLeft > 0 ? `あと${nextLeft}日` : "受付中"}</span>}
-            </p>
-            <p className="rsv-next-count">残り {todo.length}件</p>
-          </>
-        ) : (
-          <p className="rsv-next-title">✅ 事前の予約・購入はすべて済みました</p>
-        )}
-      </div>
-
       <div className="chips wrap rsv-filter" role="group" aria-label="必須度で絞り込む">
         {NEED_FILTERS.map((f) => (
           <button key={f.id} aria-pressed={need === f.id} className={need === f.id ? "chip on" : "chip"} onClick={() => setNeed(f.id)}>
