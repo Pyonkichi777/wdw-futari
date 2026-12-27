@@ -3700,6 +3700,40 @@ button.sched-tile:active .sched-icon { transform: scale(0.94); }
   padding: 4px 8px;
   border-radius: 8px;
 }
+.sheet-at {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.sheet-at label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.sheet-at input {
+  min-width: 7.5em;
+  font-size: 1rem;
+  padding: 4px 8px;
+  border-radius: 8px;
+}
+.sheet-at button {
+  justify-self: end;
+  background: none;
+  border: none;
+  color: var(--accent, #8ab4ff);
+  font-size: 0.85rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.sheet-at small {
+  color: var(--muted);
+}
 .sheet-sub {
   margin: 4px 0;
   font-size: 0.75rem;

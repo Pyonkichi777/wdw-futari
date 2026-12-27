@@ -15,6 +15,7 @@ import {
   setShop,
   SHOP_OPTIONS,
   setBuffer,
+  setItemAt,
   setBufferAll,
   BUFFER_OPTIONS,
   DEFAULT_BUFFER,
@@ -245,6 +246,10 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
         return [{ level: "red" as const, date: d.date, message: `${dayLabel(d.date)}: 「${name}」は ${clock(x.at)} から（上演時刻は決まっていて動かせません）。前の予定からだと ${clock(x.arrive)} 着で間に合いません。前の予定を減らすか、昼の休憩を短くしてください` }];
       if (x?.worstLate && x.showFixed)
         return [{ level: "yellow" as const, date: d.date, message: `${dayLabel(d.date)}: 「${name}」（${clock(x.at)}から）は、前の時短パスに予約枠の最後の時刻で乗ると間に合いません。前の時短パスは枠の早めに乗る` }];
+      if (x?.late && x.manual)
+        return [{ level: "red" as const, date: d.date, message: `${dayLabel(d.date)}: 「${name}」を ${clock(x.at)} に決めていますが、前の予定からだと ${clock(x.arrive)} 着で間に合いません。時刻を遅くするか、前の予定を減らしてください` }];
+      if (x?.worstLate && x.manual)
+        return [{ level: "yellow" as const, date: d.date, message: `${dayLabel(d.date)}: 「${name}」（${clock(x.at)}に決めた時刻）は、前の時短パスに予約枠の最後の時刻で乗ると間に合いません。前の時短パスは枠の早めに乗る` }];
       if (x?.late) return [{ level: "red" as const, date: d.date, message: `${dayLabel(d.date)}: 取れた予約「${name}」（${clock(x.at)}）に、前の予定から間に合いません（移動・余裕・トイレ休憩を含めて計算）。前の予定を外すか動かしてください` }];
       if (x?.worstLate) return [{ level: "yellow" as const, date: d.date, message: `${dayLabel(d.date)}: 取れた予約「${name}」（${clock(x.at)}）は、前の時短パスに予約枠の最後の時刻で乗ると間に合いません。前の時短パスは枠の早めに乗る` }];
       return [];
@@ -402,6 +407,7 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
             onUnpin={(id) => save((p) => unpinItem(p, id))}
             onShop={(id, m) => save((p) => setShop(p, sel.date, id, m))}
             onBuffer={(id, m) => save((p) => setBuffer(p, sel.date, id, m))}
+            onAt={(id, at) => save((p) => setItemAt(p, sel.date, id, at))}
             editing={editing}
             here={sel.date === today ? here : null}
             onEdit={setEditing}
@@ -807,6 +813,7 @@ function DayCard({
   onUnpin,
   onShop,
   onBuffer,
+  onAt,
   editing,
   here,
   onEdit,
@@ -831,6 +838,7 @@ function DayCard({
   onUnpin: (id: string) => void;
   onShop: (id: string, minutes: number) => void;
   onBuffer: (id: string, minutes: number) => void;
+  onAt: (id: string, at: string | null) => void;
   editing: string | null;
   here: ParkId | "HOTEL" | null;
   onEdit: (id: string | null) => void;
@@ -986,6 +994,11 @@ function DayCard({
                 reserved={it.method === "meal" && r.dining && r.dining.booking !== "none" ? checks[`dine:${day.date}:${r.id}`] !== undefined : undefined}
                 onClose={() => onEdit(null)}
                 onBuffer={(m) => onBuffer(r.id, m)}
+                onAt={(at) => {
+                  // 上演時刻が決まっているショーを手で動かすときは確かめる
+                  if (at !== null && (r.showOnce || r.showTimes) && !window.confirm(`「${r.nameJa}」は上演時刻が決まっているショーです。上演時刻と違う時刻にすると、見られないかもしれません。${at} にしますか？`)) return;
+                  onAt(r.id, at);
+                }}
                 onShop={(m) => onShop(r.id, m)}
                 onZukan={() => {
                   onEdit(null);
@@ -1110,8 +1123,8 @@ function DayTimeline({
                 {g.walk > 0 && <span>🚶 {g.walk}分</span>}
                 {g.shop > 0 && <span className="shop">🛍 {g.shop}分</span>}
                 {g.rest > 0 && <span className="rest">🚻 {g.rest}分</span>}
-                {next && nextSeg?.type === "item" && next.fixed && next.arrive > next.at ? (
-                  <span className="arrive late">🔴 {clock(next.arrive)}着で、取れた予約の時刻に遅れる</span>
+                {next && nextSeg?.type === "item" && (next.fixed || next.manual) && next.arrive > next.at ? (
+                  <span className="arrive late">🔴 {clock(next.arrive)}着で、{next.manual ? "決めた時刻" : "取れた予約の時刻"}に遅れる</span>
                 ) : wait >= 60 ? (
                   <span className="arrive">☕ {hoursText(wait)}あき</span>
                 ) : wait >= 15 ? (
@@ -1289,6 +1302,7 @@ function ItemLine({
         {hint ? clock(hint.at) : "—"}
         {hint?.window && <small>枠 {clock(hint.window.from)}〜</small>}
         {hint?.fixed && <small>取れた予約</small>}
+        {hint?.manual && <small>✋ 決めた時刻</small>}
         {hint?.showFixed && <small>🔒 上演時刻</small>}
       </span>
       <span className="pl-main">
@@ -1347,6 +1361,7 @@ function ItemSheet({
   reserved,
   onClose,
   onBuffer,
+  onAt,
   onShop,
   onZukan,
   restAfter,
@@ -1362,6 +1377,8 @@ function ItemSheet({
   reserved: boolean | undefined;
   onClose: () => void;
   onBuffer: (minutes: number) => void;
+  /** 始める時刻を手で決める（null で自動に戻す） */
+  onAt: (at: string | null) => void;
   onShop: (minutes: number) => void;
   onZukan: () => void;
   /** この予定の後に昼の休憩を入れる（最後の予定では null）。on = 今この予定の後に休む設定 */
@@ -1396,9 +1413,21 @@ function ItemSheet({
         {hint && (
           <p className={hint.late ? "sheet-time late" : "sheet-time"}>
             🕐 {hint.text} → 🏁 {clock(hint.end)}頃 終わる
-            {hint.late && <strong>（取れた予約の時刻に、前の予定から間に合わない）</strong>}
+            {hint.late && <strong>（{hint.manual ? "決めた時刻" : hint.showFixed ? "上演時刻" : "取れた予約の時刻"}に、前の予定から間に合わない。{clock(hint.arrive)}着）</strong>}
           </p>
         )}
+        <div className="sheet-at">
+          <label>
+            🕐 始める時刻を決める
+            <input type="time" step={300} value={item.startAt ?? ""} onChange={(e) => onAt(e.target.value || null)} />
+          </label>
+          {item.startAt !== undefined && (
+            <button className="link-btn" onClick={() => onAt(null)}>
+              自動の時刻に戻す
+            </button>
+          )}
+          {hint?.fixed && <small>取れた予約の時刻が入っているので、そちらが優先されます</small>}
+        </div>
         <ul className="sheet-tags">
           <li className={`plan-method m-${item.method}`}>{METHOD_LABEL[item.method]}</li>
           {ride.kind === "ride" && <li className={`ll ll-${llKind(ride)}`}>{LL_SHORT[llKind(ride)]}</li>}

@@ -34,7 +34,9 @@ export interface TimeHint {
   window?: { from: number; to: number };
   /** 取れた予約の時刻（2人が入力したもの）に合わせた */
   fixed?: boolean;
-  /** 取れた予約の時刻に、前の予定から間に合わない */
+  /** 2人が手で決めた時刻に合わせた（取れた予約の時刻がなければ、自動の時刻より優先） */
+  manual?: boolean;
+  /** 取れた予約の時刻（手で決めた時刻）に、前の予定から間に合わない */
   late?: boolean;
   /** 取れた予約の時刻に、前の時短パスを予約枠の最後に乗った場合（最遅）は間に合わない */
   worstLate?: boolean;
@@ -135,6 +137,27 @@ export function dayTimes(
       out.set(ride.id, { at: got, arrive: t, end: Math.max(t, got) + minutes, text: `${clock(got)}（取れた予約）`, fixed: true, ...(late ? { late: true } : {}), ...(worstLate ? { worstLate: true } : {}) });
       t = Math.max(t, got) + minutes;
       tw = Math.max(tw, got) + minutes;
+      continue;
+    }
+    if (item.startAt !== undefined) {
+      // 2人が手で決めた時刻に合わせる。最遅の場合も、その時刻に着けるかだけを見る（自分で決めた時刻なので、枠の最後に乗る前提では押し下げない）
+      const mine = toMinutes(item.startAt);
+      const late = !first && mine < t;
+      const worstLate = !first && !late && mine < tw;
+      const isPass = item.method === "multi" || item.method === "multiExtra" || item.method === "single";
+      const from = Math.floor(mine / 30) * 30;
+      out.set(ride.id, {
+        at: mine,
+        arrive: t,
+        end: Math.max(t, mine) + minutes,
+        text: isPass ? `${clock(mine)}（自分で決めた時刻。予約する枠 ${clock(from)}〜${clock(from + 60)}）` : `${clock(mine)}（自分で決めた時刻）`,
+        manual: true,
+        ...(isPass ? { window: { from, to: from + 60 } } : {}),
+        ...(late ? { late: true } : {}),
+        ...(worstLate ? { worstLate: true } : {}),
+      });
+      t = Math.max(t, mine) + minutes;
+      tw = Math.max(t, Math.max(tw, mine) + minutes);
       continue;
     }
     if (item.method === "meal") {

@@ -22,6 +22,8 @@ export interface PlanItem {
   buffer?: number;
   /** 図鑑から2人が手で入れたもの（合意リストになくても、片方が「乗らない」でも入れる。組み直しても残す） */
   forced?: true;
+  /** 2人が手で決めた始める時刻（"HH:MM"）。自動の時刻より優先（取れた予約の時刻があればそちらが優先）。組み直すと消える */
+  startAt?: string;
 }
 
 export interface DayPlan {
@@ -481,6 +483,25 @@ const withBuffer = (i: PlanItem, minutes: number): PlanItem => {
   return isBuffer(minutes) && minutes !== DEFAULT_BUFFER ? { ...rest, buffer: minutes } : rest;
 };
 
+const isHm = (v: unknown): v is string => typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+
+/** その日のその予定を始める時刻を手で決める（null で自動の時刻に戻す） */
+export const setItemAt = (plan: Plan, date: string, rideId: string, at: string | null): Plan => ({
+  ...plan,
+  days: plan.days.map((d) =>
+    d.date !== date
+      ? d
+      : {
+          ...d,
+          items: d.items.map((i) => {
+            if (i.rideId !== rideId) return i;
+            const { startAt: _old, ...rest } = i;
+            return at !== null && isHm(at) ? { ...rest, startAt: at } : rest;
+          }),
+        },
+  ),
+});
+
 /** 手で決めた午前／午後の固定を外す（自動の「近い順」に任せる） */
 export const unpinItem = (plan: Plan, rideId: string): Plan => ({
   ...plan,
@@ -570,6 +591,7 @@ export function parsePlan(data: unknown): Plan {
                   ...(isShop(it.shop) ? { shop: it.shop } : {}),
                   ...(isBuffer(it.buffer) ? { buffer: it.buffer } : {}),
                   ...(it.forced === true ? { forced: true as const } : {}),
+                  ...(isHm(it.startAt) ? { startAt: it.startAt } : {}),
                 },
               ];
             })
