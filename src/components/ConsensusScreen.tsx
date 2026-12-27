@@ -23,6 +23,8 @@ import { diningPlace } from "../lib/dining";
 import { suggestMeal, type AllMeals } from "../lib/meals";
 import { mealText } from "./MealPicker";
 import { PERSON_LABEL } from "../lib/store";
+import { consensusToText } from "../lib/consensusText";
+import { TextExportPanel } from "./TextExportPanel";
 import type { Consensus, ConsensusItem, ParkId, PersonId, Rank, Ride } from "../types";
 
 interface Props {
@@ -188,6 +190,10 @@ export function ConsensusScreen({ me, votes, meals, consensus, onSave }: Props) 
               </div>
             );
           })}
+
+          <TextExportPanel id="consensus-text" title="📋 合意リストを文字で書き出す" name="合意リスト" getText={() => consensusToText(consensus, candidates, meals, rideById, new Date())}>
+            S・A・B の順番・パーク・2人の投票・レストランの時間帯と、リストに入っていない候補を文字だけにします。ほかのメモとの照合や、Claude に貼って相談するときに使えます。
+          </TextExportPanel>
 
           {!locked && notListed.length > 0 && (
             <div className="rank-group">
