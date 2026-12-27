@@ -1,10 +1,35 @@
 {
-  "updatedAt": "2026-12-24T06:50:09+09:00",
+  "updatedAt": "2026-12-28T06:50:58+09:00",
   "trip": {
     "from": "2027-04-29",
     "to": "2027-05-07"
   },
   "items": [
+    {
+      "id": "2026-10-11-jambo-house-refurb",
+      "publishedAt": "2026-10-11",
+      "title": "アニマルキングダム・ロッジ（ジャンボ・ハウス）の客室改装は2027年1月までの予定",
+      "summary": "ディズニーの案内では、アニマルキングダム・ロッジのジャンボ・ハウスの客室を2026年5月から2027年1月まで改装する。公式サイトにも「工事・改装中」と出ている。「2027年の初めまで」と書く媒体もあり、終わる日ははっきりしていない。予定どおりなら旅行の前に終わる。期間中もホテルの設備は使えるとされる。",
+      "impact": "low",
+      "category": "hotel",
+      "rideIds": [],
+      "period": {
+        "from": "2026-05-01",
+        "to": "2027-01-31"
+      },
+      "overlapsTrip": "maybe",
+      "action": "今は対応不要。工事が延びていないかを、出発1ヶ月前に公式サイトで確認する",
+      "sources": [
+        {
+          "title": "公式｜Animal Kingdom Villas - Jambo House",
+          "url": "https://disneyworld.disney.go.com/resorts/animal-kingdom-villas-jambo/amenities/"
+        },
+        {
+          "title": "Disney Food Blog｜This Disney World Hotel Refurbishment Is Officially Behind Schedule",
+          "url": "https://www.disneyfoodblog.com/2026/10/11/this-disney-world-hotel-refurbishment-is-officially-behind-schedule/"
+        }
+      ]
+    },
     {
       "id": "2026-12-23-space-mountain-tier2",
       "publishedAt": "2026-12-23",
@@ -56,8 +81,8 @@
     {
       "id": "2026-11-19-pirates-2027-refurb",
       "publishedAt": "2026-11-19",
-      "title": "カリブの海賊が2027年1月11日から長期休止。旅行中は乗れない見込み",
-      "summary": "マジックキングダムのカリブの海賊（Pirates of the Caribbean）は、2027年1月11日から改装のため休止すると2026年11月19日に発表された（現行版の最終日は1月10日）。3つの場面の更新や新しい演出の追加、長期メンテナンスを行う。再開日は未発表で、2027年の終わりごろ（11月ごろ）の見込みと報じられているため、旅行期間（4/29〜5/7）は休止中の可能性が高い。",
+      "title": "カリブの海賊が2027年1月11日から長期休止。再開は年の終わりごろで、旅行中は乗れない",
+      "summary": "マジックキングダムのカリブの海賊（Pirates of the Caribbean）は、2027年1月11日から改装のため休止する（現行版の最終日は1月10日）。3つの場面の更新や新しい演出の追加、長期メンテナンスを行う。公式サイトに「年の終わりごろに再開する」と書かれているため、旅行期間（4/29〜5/7）は休止中。細かい再開日は未発表。",
       "impact": "medium",
       "category": "ride",
       "rideIds": [
@@ -70,6 +95,10 @@
       "overlapsTrip": "yes",
       "action": "マジックキングダムの作戦からカリブの海賊を外し、マルチパスの2番手の候補を別のアトラクションに差し替える",
       "sources": [
+        {
+          "title": "公式｜Pirates of the Caribbean",
+          "url": "https://disneyworld.disney.go.com/attractions/magic-kingdom/pirates-of-the-caribbean/"
+        },
         {
           "title": "Laughing Place｜Walt Disney World Closing Pirates of the Caribbean for Lengthy Refurbishment Lasting Most of 2027",
           "url": "https://www.laughingplace.com/disney-parks/pirates-of-the-caribbean-wdw-2027-refurbishment/"
