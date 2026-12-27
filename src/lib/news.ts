@@ -15,7 +15,7 @@ export interface NewsItem {
   /** 関係するアトラクションのID（図鑑のカードに印を出す） */
   rideIds: string[];
   period: { from: string | null; to: string | null } | null;
-  /** 旅行期間（4/29〜5/7）に重なるか */
+  /** 旅行期間のうちオーランドにいる間（4/30〜5/7）に重なるか */
   overlapsTrip: Overlap;
   /** 計画への影響と、やること */
   action: string;

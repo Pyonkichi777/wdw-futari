@@ -35,7 +35,7 @@ export function NewsScreen({ plan: stored, hours, crowd }: { plan: Plan; hours: 
       <PatrolStatus crowd={crowd} />
       <label className="toggle">
         <input type="checkbox" checked={hideOutside} onChange={(e) => setHideOutside(e.target.checked)} />
-        旅行期間（4/29〜5/7）に関係ないものを隠す{hideOutside && hidden > 0 && `（${hidden}件）`}
+        オーランドにいる間（4/30〜5/7）に関係ないものを隠す{hideOutside && hidden > 0 && `（${hidden}件）`}
       </label>
       {error && (
         <p className="banner warn">
