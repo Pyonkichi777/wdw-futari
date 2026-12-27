@@ -2954,8 +2954,9 @@ details.rank-group > summary h3 {
 }
 .compact-toggle {
   position: absolute;
-  right: 12px;
-  bottom: 6px;
+  /* 右下の「📷 写真」と重ならないよう左下に置く */
+  left: 12px;
+  bottom: 12px;
   z-index: 2;
   border: none;
   background: rgba(255, 255, 255, 0.16);
@@ -3338,3 +3339,8 @@ button.sched-tile:active .sched-icon { transform: scale(0.94); }
 .mile-label { font-size: 0.7rem; font-weight: 800; }
 .mile-when { font-size: 0.66rem; opacity: 0.85; }
 .mile-left { font-size: 0.9rem; font-weight: 800; }
+/* 題名の英字（Disney Tour） */
+.title-lockup .t2.latin {
+  letter-spacing: 0.03em;
+  font-style: italic;
+}
