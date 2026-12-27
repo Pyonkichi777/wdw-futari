@@ -6,6 +6,7 @@ import { WhereNow, todayInOrlando } from "./WhereNow";
 import { PARKS, parkName } from "../data/parks";
 import { rideById } from "../data/rides";
 import { ITINERARY, TRIP } from "../data/trip";
+import { ScheduleHero } from "./ScheduleHero";
 import { lightningLaneOpensJst } from "../lib/dining";
 import {
   unpinItem,
@@ -256,6 +257,7 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
 
   return (
     <section className="plan">
+      <ScheduleHero days={plan.days} today={today} onJump={(iso) => jumpTo(`plan-day-${iso}`)} />
       <h2>5日間の作戦</h2>
       <p className={pending ? "sync pending" : "sync ok"}>{pending ? "⏳ 送信待ち（電波が戻ると自動で相手に届きます）" : "☁ 2人で同期済み（どちらのスマホで変えても、もう一方にすぐ反映）"}</p>
       {plan.updatedBy && plan.updatedAt && (

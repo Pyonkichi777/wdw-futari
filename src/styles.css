@@ -3106,3 +3106,235 @@ details.about > summary {
   font-size: 0.72rem;
   color: var(--muted);
 }
+
+/* ===== 作戦の一番上: 旅の全体スケジュール ===== */
+.sched-hero {
+  --sched-col: 86px;
+  position: relative;
+  overflow: hidden;
+  margin: 0 0 18px;
+  padding: 18px 0 14px;
+  border-radius: 22px;
+  color: #fff;
+  background:
+    radial-gradient(1.5px 1.5px at 12% 18%, rgba(255, 255, 255, 0.9), transparent 60%),
+    radial-gradient(1px 1px at 32% 8%, rgba(255, 255, 255, 0.7), transparent 60%),
+    radial-gradient(1.5px 1.5px at 58% 22%, rgba(255, 255, 255, 0.8), transparent 60%),
+    radial-gradient(1px 1px at 78% 12%, rgba(255, 255, 255, 0.7), transparent 60%),
+    radial-gradient(1.5px 1.5px at 90% 30%, rgba(255, 255, 255, 0.9), transparent 60%),
+    var(--sky);
+  box-shadow: 0 14px 34px rgba(42, 27, 92, 0.35);
+}
+.sched-head {
+  padding: 0 18px;
+}
+.sched-kicker {
+  margin: 0;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  color: var(--gold-soft);
+}
+.sched-title {
+  margin: 2px 0 8px;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  line-height: 1.25;
+  color: #fff;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+.sched-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+.sched-stats span {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+.sched-stats b {
+  margin: 0 2px;
+  font-size: 0.95rem;
+  color: var(--gold-soft);
+}
+.sched-stats .sched-now {
+  background: var(--gold);
+  color: #2a1b5c;
+  border-color: transparent;
+}
+.sched-stats .sched-now b {
+  color: #2a1b5c;
+}
+.sched-scroll {
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+  padding: 0 18px 6px;
+  scrollbar-width: none;
+}
+.sched-scroll::-webkit-scrollbar {
+  display: none;
+}
+.sched-grid {
+  display: grid;
+  gap: 6px 0;
+  width: max-content;
+}
+.sched-area {
+  margin: 0 3px;
+  padding: 3px 6px;
+  border-radius: 8px;
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: rgba(255, 255, 255, 0.12);
+  border-bottom: 2px solid rgba(255, 255, 255, 0.5);
+}
+.sched-area-1 { border-bottom-color: var(--gold-soft); background: rgba(255, 214, 107, 0.16); }
+.sched-area-2 { border-bottom-color: #8fd3ff; }
+.sched-area-3 { border-bottom-color: #ffb3c4; }
+.sched-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: 6px 3px 8px;
+  min-height: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  scroll-snap-align: start;
+}
+button.sched-tile {
+  cursor: pointer;
+}
+.sched-date {
+  font-size: 0.82rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+.sched-date small {
+  display: block;
+  font-size: 0.62rem;
+  font-weight: 600;
+  opacity: 0.75;
+}
+/* 日をつなぐ線と点 */
+.sched-dot {
+  position: relative;
+  /* マスの左右の余白をこえて線をつなげる */
+  width: calc(100% + 6px);
+  margin: 0 -3px;
+  height: 12px;
+}
+.sched-dot::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.35);
+}
+.sched-tile:first-child .sched-dot::before { left: 50%; }
+.sched-tile:last-child .sched-dot::before { right: 50%; }
+.sched-dot::after {
+  content: "";
+  position: absolute;
+  top: 1px;
+  left: calc(50% - 5px);
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.18);
+}
+.sched-icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  margin: 2px 0;
+  border-radius: 14px;
+  font-size: 1.45rem;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+.sched-name {
+  max-width: calc(var(--sched-col) - 8px);
+  font-size: 0.7rem;
+  line-height: 1.25;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.sched-sub {
+  max-width: calc(var(--sched-col) - 8px);
+  font-size: 0.6rem;
+  line-height: 1.2;
+  opacity: 0.75;
+  overflow-wrap: anywhere;
+}
+/* パークの日はパークの色で光らせる */
+.sched-tile.kind-park .sched-icon {
+  border: none;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3), inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+.sched-tile.park-MK .sched-icon { background: linear-gradient(160deg, #4f8cff, #ff86ad); }
+.sched-tile.park-EP .sched-icon { background: linear-gradient(160deg, #8e6bff, #17a99b); }
+.sched-tile.park-HS .sched-icon { background: linear-gradient(160deg, #ff4f6d, #ffb36b); }
+.sched-tile.park-AK .sched-icon { background: linear-gradient(160deg, #2fa35a, #e3a21a); }
+.sched-tile.kind-park .sched-dot::after { background: var(--gold-soft); box-shadow: 0 0 0 3px rgba(255, 214, 107, 0.3), 0 0 10px rgba(255, 214, 107, 0.8); }
+.sched-tile.kind-hotel .sched-icon { background: linear-gradient(160deg, #c98a3a, #6b4a1f); }
+.sched-tile.kind-flight .sched-icon { background: rgba(143, 211, 255, 0.18); }
+button.sched-tile:active .sched-icon { transform: scale(0.94); }
+.sched-tile.is-today .sched-icon {
+  outline: 3px solid var(--gold-soft);
+  outline-offset: 2px;
+}
+.sched-tile.is-today .sched-date { color: var(--gold-soft); }
+.sched-hint {
+  margin: 4px 18px 0;
+  font-size: 0.62rem;
+  opacity: 0.7;
+}
+.sched-miles {
+  display: flex;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 0 18px;
+  overflow-x: auto;
+  list-style: none;
+  scrollbar-width: none;
+}
+.sched-miles::-webkit-scrollbar {
+  display: none;
+}
+.sched-miles li {
+  flex: 0 0 auto;
+  display: grid;
+  gap: 1px;
+  padding: 7px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+.sched-miles li.is-next {
+  background: linear-gradient(135deg, rgba(255, 214, 107, 0.95), rgba(255, 134, 173, 0.95));
+  color: #2a1b5c;
+  border-color: transparent;
+}
+.mile-label { font-size: 0.7rem; font-weight: 800; }
+.mile-when { font-size: 0.66rem; opacity: 0.85; }
+.mile-left { font-size: 0.9rem; font-weight: 800; }
