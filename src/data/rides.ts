@@ -7,6 +7,7 @@ import type { Ride } from "../types";
  * 対象: 4パークの乗り物・ショー・パレード・夜のショー・散策路のすべて（動物展示単体・
  * ストリートの演奏・ギャラリー・遊び場・季節限定パーティーのイベントは除く）。キャラクターグリーティングは greetings.ts。
  * 身長制限・優先パスの種類・開園前入園の対象・公式ページのURLは、2026-10-10に公式サイトで確認した内容。
+ * 開園前入園の対象は 2026-12-27 に公式の「Early Theme Park Entry」のページで再確認（カルーセル・オブ・プログレスを対象に、ジャーニー・オブ・ウォーターを対象外に訂正）。
  * 仕組みは年単位で変わるため、出発1ヶ月前（2027年3月末）に再検証すること。
  */
 export const DATA_AS_OF = "2026-10-10";
@@ -928,7 +929,7 @@ const BASE_RIDES: readonly Ride[] = [
     lightningLane: "none",
     singleRider: false,
     inTokyo: false,
-    earlyEntry: true,
+    earlyEntry: false,
     description: "『モアナと伝説の海』をテーマに、水の循環を遊びながらたどる散策型アトラクション。水が動き出す仕掛けが楽しい。",
   },
   {
@@ -1365,7 +1366,7 @@ const BASE_RIDES: readonly Ride[] = [
     lightningLane: "none",
     singleRider: false,
     inTokyo: false,
-    earlyEntry: false,
+    earlyEntry: true,
     description: "客席ごと回転しながら、20世紀の暮らしと技術の進歩をたどるウォルト・ディズニー時代からのショー。",
     caution: "2026年10月時点で改装中の予定あり。2027年5月の営業を出発前に確認",
   },

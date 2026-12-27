@@ -119,7 +119,7 @@ export interface BookingStep {
 
 const PREP_TASKS: ReservationTask[] = [
   { id: "prep:account", kind: "prep", rideIds: [], opens: "", title: "公式アプリ「My Disney Experience」に2人ともアカウントを作り、「家族と友人」でつなぐ", detail: "つないでおくと、どちらか1人のスマホで2人分を予約・購入できる" },
-  { id: "prep:link", kind: "prep", rideIds: [], opens: "", title: "ホテル（ポップセンチュリー）の予約とパークチケットを、アプリに登録する", detail: "ホテル宿泊者の「早い予約枠」（食事は滞在全日分、時短パスも全日分を7日前から）を使うために必要" },
+  { id: "prep:link", kind: "prep", rideIds: [], opens: "", title: "ホテル（ポップセンチュリー）の予約とパークチケットを、アプリに登録する", detail: "ホテル宿泊者の「早い予約枠」（食事は滞在全日分、時短パスも全日分を7日前から）と、毎朝の開園前入園（開園30分前から）を使うために必要。入園はスマホの MagicMobile か MagicBand、またはホテルのカードで行う" },
   { id: "prep:card", kind: "prep", rideIds: [], opens: "", title: "支払い用のクレジットカードをアプリに登録する", detail: "食事の予約は保証のためにカード情報を入れる店が多い（無断キャンセルは料金がかかる）。時短パスは購入時に支払い" },
 ];
 
