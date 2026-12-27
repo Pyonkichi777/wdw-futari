@@ -169,15 +169,39 @@ describe("夜のショーの上演時刻（ルミナス）", () => {
       { rideId: "luminous", slot: "night", method: "show" },
     ],
   };
-  it("公式の時刻が出るまでは 21:00（ほかの夜のショーは 20:30 のまま）", () => {
+  it("公式の時刻が出るまでは 21:00（時刻を確かめられていない夜のショーは 20:30 のまま）", () => {
     expect(dayTimes(day, rideById).hints.get("luminous")!.at).toBe(21 * 60);
-    const mk: DayPlan = { ...day, morningPark: "MK", eveningPark: "MK", items: [{ rideId: "seven-dwarfs", slot: "early", method: "early" }, { rideId: "happily-ever-after", slot: "night", method: "show" }] };
-    expect(dayTimes(mk, rideById).hints.get("happily-ever-after")!.at).toBe(20 * 60 + 30);
+    // 上演時刻を確かめられていない夜のショーは 20:30 のまま
+    const hs: DayPlan = { ...day, morningPark: "HS", eveningPark: "HS", items: [{ rideId: "rise-of-the-resistance", slot: "early", method: "early" }, { rideId: "wonderful-world-animation", slot: "night", method: "show" }] };
+    expect(dayTimes(hs, rideById).hints.get("wonderful-world-animation")!.at).toBe(20 * 60 + 30);
   });
   it("公式の営業時間が出たら、その日のエプコットの閉園時刻に合わせる", () => {
     const hours: HoursFeed = { source: { name: "テスト", url: "" }, fetchedAt: "2027-04-01", days: { "2027-05-01": { EP: { open: "09:00", close: "21:30" } } } };
     const h = dayTimes(day, rideById, hours).hints.get("luminous")!;
     expect(h.at).toBe(21 * 60 + 30);
     expect(h.text).toContain("公式の閉園時刻");
+  });
+});
+
+describe("夜のショーの上演時刻（2026年の上演時刻をもとにした仮の時刻）", () => {
+  const at = (park: "MK" | "HS", id: string, first: string, hours?: HoursFeed): number =>
+    dayTimes({ date: "2027-05-04", morningPark: park, eveningPark: park, rest: { mode: "none" }, items: [{ rideId: first, slot: "early", method: "early" }, { rideId: id, slot: "night", method: "show" }] }, rideById, hours ?? null).hints.get(id)!.at;
+  it("ハピリー・エバー・アフター 21:00（閉園時刻が出たらそれに合わせる）・スターライト 19:45・ファンタズミック 21:00", () => {
+    expect(at("MK", "happily-ever-after", "seven-dwarfs")).toBe(21 * 60);
+    expect(at("MK", "starlight-parade", "seven-dwarfs")).toBe(19 * 60 + 45);
+    expect(at("HS", "fantasmic", "rise-of-the-resistance")).toBe(21 * 60);
+    const hours: HoursFeed = { source: { name: "テスト", url: "" }, fetchedAt: "2027-04-01", days: { "2027-05-04": { MK: { open: "09:00", close: "22:00" } } } };
+    expect(at("MK", "happily-ever-after", "seven-dwarfs", hours)).toBe(22 * 60);
+  });
+});
+
+describe("夜の枠の並び", () => {
+  it("上演時刻の早い順（スターライト 19:45 → ハピリー・エバー・アフター 21:00）", async () => {
+    const { orderByRoute } = await import("./route");
+    const items = orderByRoute([
+      { rideId: "happily-ever-after", slot: "night", method: "show" },
+      { rideId: "starlight-parade", slot: "night", method: "show" },
+    ]);
+    expect(items.map((i) => i.rideId)).toEqual(["starlight-parade", "happily-ever-after"]);
   });
 });

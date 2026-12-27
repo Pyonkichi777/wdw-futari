@@ -1,4 +1,5 @@
 import { COORDS } from "../data/coords";
+import { rideById } from "../data/rides";
 import { distanceKm } from "./location";
 import { SLOT_ORDER, type DayPlan, type Plan, type PlanItem } from "./plan";
 
@@ -23,6 +24,16 @@ export function orderByRoute(items: readonly PlanItem[]): PlanItem[] {
       here = pos(m.rideId) ?? here;
     }
     const rest = inSlot.filter((i) => !meals.includes(i));
+    // 夜の枠は、上演時刻の早い順（スターライト 19:45 → 花火 21:00 など）。道順より時刻を優先する
+    if (slot === "night") {
+      const showAt = (i: PlanItem): string => rideById(i.rideId)?.showAt ?? "20:30";
+      rest.sort((a, b) => showAt(a).localeCompare(showAt(b)));
+      for (const it of rest) {
+        out.push(it);
+        here = pos(it.rideId) ?? here;
+      }
+      continue;
+    }
     while (rest.length > 0) {
       let best = 0;
       if (here) {

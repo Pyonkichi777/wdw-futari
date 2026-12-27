@@ -223,6 +223,7 @@ const BASE_RIDES: readonly Ride[] = [
     inTokyo: false,
     earlyEntry: false,
     description: "夜、パークの象徴「ツリー・オブ・ライフ」に動物の物語の映像を映し出すショー。",
+    caution: "暗くなるのが早い季節だけの上演（2026年は11月1日から）。日没の約30分後から閉園まで繰り返す。5月はアニマルキングダムが日没ごろに閉まる日が多く、上演しない夜が多い見込み",
   },
   {
     id: "rise-of-the-resistance",
@@ -497,7 +498,8 @@ const BASE_RIDES: readonly Ride[] = [
     inTokyo: false,
     earlyEntry: false,
     description: "ミッキーの夢の世界を、水のスクリーンの映像・炎・花火で描く夜のショー。大きな専用劇場で上演。",
-    caution: "上演日・時刻は出発の1〜2ヶ月前に確認",
+    caution: "2026年4月24日から21:00開始（年末などは1晩に2〜3回の日もある）。上演日・時刻は出発の1〜2ヶ月前に確認",
+    showAt: "21:00",
   },
   {
     id: "wonderful-world-animation",
@@ -966,7 +968,7 @@ const BASE_RIDES: readonly Ride[] = [
     inTokyo: false,
     earlyEntry: false,
     description: "エプコットの花火ショー（公式の分類は「花火」）。",
-    caution: "アメリカ建国250周年に合わせた期間限定ショーの可能性あり。2027年5月の上演有無を出発前に確認",
+    caution: "アメリカ独立記念日（7/4）の特別な花火。2026年は建国250周年で7/3〜7/5の3夜だけ、ルミナスの直後の21:15から上演。2027年5月は上演しない見込み（出発前に確認）",
   },
   {
     id: "tron",
@@ -1502,7 +1504,8 @@ const BASE_RIDES: readonly Ride[] = [
     inTokyo: false,
     earlyEntry: false,
     description: "マジックキングダムの夜のパレード。ディズニー作品の夢のような場面を、光をまとったフロートで描く。",
-    caution: "上演日・時刻は出発の1〜2ヶ月前に確認",
+    caution: "2026年は多くの夜に19:45と22:00の2回（時期によっては1回だけ、休止の時期もあった）。仮で1回目の19:45。上演日・時刻は出発の1〜2ヶ月前に確認",
+    showAt: "19:45",
   },
   {
     id: "adventure-friends-cavalcade",
@@ -1536,7 +1539,9 @@ const BASE_RIDES: readonly Ride[] = [
     inTokyo: false,
     earlyEntry: false,
     description: "シンデレラ城に映像を映しながら上がる、マジックキングダムの夜の花火。",
-    caution: "上演時刻は出発の1〜2ヶ月前に確認",
+    caution: "閉園の時刻に上演。2027年5月の閉園時刻はまだ出ていないため仮で21:00（2026年7月の例は22:00）。公式の営業時間が出たら閉園時刻に合わせる",
+    showAt: "21:00",
+    showAtClose: true,
   },
 ];
 
