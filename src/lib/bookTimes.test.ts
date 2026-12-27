@@ -85,10 +85,12 @@ describe("改善提案 E02・E05", () => {
 });
 
 describe("改善提案v2 I02・N01・I05", () => {
+  // 取れた予約の時刻の確かめ方を見るため、昼の休憩なしの日で
   const day: DayPlan = {
     date: "2027-05-04",
     morningPark: "AK",
     eveningPark: "AK",
+    rest: { mode: "none" },
     items: [
       { rideId: "dine-tusker-house", slot: "lunch", method: "meal" },
       { rideId: "lion-king", slot: "pm", method: "show" },

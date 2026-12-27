@@ -1,7 +1,8 @@
 import type { Ride } from "../types";
 import type { DayPlan } from "./plan";
-import { dayTimeline, gapMinutes } from "./timing";
+import { dayTimeline, gapMinutes, type RestSegment } from "./timing";
 import { toMinutes, type HoursFeed } from "./hours";
+import { REST_EARLIEST } from "./rest";
 
 /**
  * 予約するときに選ぶ「時間枠」のおすすめ（作戦の流れから逆算した目安）。
@@ -47,13 +48,16 @@ export type FixedTimes = ReadonlyMap<string, number>;
 export const timeHints = (day: DayPlan, rideById: (id: string) => Ride | undefined, hours?: HoursFeed | null, fixed?: FixedTimes): Map<string, TimeHint> =>
   dayTimes(day, rideById, hours, fixed).hints;
 
+/** その日の休憩の時刻（leaveAt = パークを出る／休み始める、backAt = 次のパークに着く／休み終わる。分） */
+export type DayRest = RestSegment & { leaveAt: number; backAt: number };
+
 /** 1日の時刻の目安: パークに着く時刻・各項目の時刻・ホテルに戻る時刻 */
 export function dayTimes(
   day: DayPlan,
   rideById: (id: string) => Ride | undefined,
   hours?: HoursFeed | null,
   fixed?: FixedTimes,
-): { start: number; end: number; busy: number; idle: number; hints: Map<string, TimeHint>; official: boolean; lateStart: boolean } {
+): { start: number; end: number; busy: number; idle: number; hints: Map<string, TimeHint>; official: boolean; lateStart: boolean; rest: DayRest | null } {
   const out = new Map<string, TimeHint>();
   const { segments } = dayTimeline(day, rideById);
   const hasEarly = day.items.some((i) => i.method === "early");
@@ -88,7 +92,18 @@ export function dayTimes(
   // tw = 最遅の時刻: 時短パスに予約枠の最後の時刻で乗った場合（そこから所要時間・お土産・移動・余裕・休憩を足していく）。
   // 次の時短パスの予約枠・食事・ショーは、この最遅の時刻でも間に合うように選ぶ
   let tw = t;
+  let rest: DayRest | null = null;
   for (const seg of segments) {
+    if (seg.type === "rest") {
+      // 昼の休憩: パークを離れる（休む）時間をそのまま足す。休憩は「空き時間」には数えない
+      // 早くても12時から（午前の予定が早く終わった日は、それまで午前の自由時間）
+      const leave = Math.max(t, REST_EARLIEST);
+      rest = { ...seg, leaveAt: leave, backAt: leave + seg.away };
+      t = leave + seg.away;
+      tw = Math.max(tw, leave) + seg.away;
+      busy += seg.away;
+      continue;
+    }
     if (seg.type === "gap") {
       // お土産・歩く時間・余裕・トイレ休憩
       const m = gapMinutes(seg.gap);
@@ -160,5 +175,5 @@ export function dayTimes(
       tw = Math.max(tw, best) + minutes;
     }
   }
-  return { start, end: t, busy, idle: Math.max(0, t - start - busy), hints: out, official: h !== undefined, lateStart };
+  return { start, end: t, busy, idle: Math.max(0, t - start - busy), hints: out, official: h !== undefined, lateStart, rest };
 }

@@ -1,6 +1,7 @@
 import { parkName } from "../data/parks";
 import type { Ride } from "../types";
-import { dayTimes } from "./bookTimes";
+import { clock, dayTimes } from "./bookTimes";
+import { hoursText } from "./timing";
 import { fixedTimesFor, type Checks } from "./checks";
 import type { HoursFeed } from "./hours";
 import { METHOD_LABEL, type Plan } from "./plan";
@@ -26,7 +27,19 @@ export function planToText(plan: Plan, checks: Checks, rideById: (id: string) =>
       continue;
     }
     const t = dayTimes(d, rideById, hours, fixedTimesFor(checks, d.date));
+    const rest = t.rest;
+    let restDone = false;
     for (const i of d.items) {
+      // 昼の休憩は、休憩の後の最初の予定の前に書く
+      const at = t.hints.get(i.rideId)?.at;
+      if (rest && !restDone && at !== undefined && at >= rest.backAt) {
+        restDone = true;
+        lines.push(
+          rest.mode === "hotel"
+            ? `  ${clock(rest.leaveAt)}〜${clock(rest.backAt)}　🏨 ホテルで休憩（ホテルにいるのは${hoursText(rest.stay)}）`
+            : `  ${clock(rest.leaveAt)}〜${clock(rest.backAt)}　🏰 パークの中の屋内で休憩`,
+        );
+      }
       const r = rideById(i.rideId);
       lines.push(`  ${t.hints.get(i.rideId)?.text ?? ""}　${r?.nameJa ?? i.rideId}（${METHOD_LABEL[i.method]}）${i.shop ? `＋お土産${i.shop}分` : ""}${i.buffer ? `＋余裕${i.buffer}分` : ""}`);
     }

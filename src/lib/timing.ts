@@ -2,6 +2,7 @@ import { COORDS } from "../data/coords";
 import type { ParkId, Ride } from "../types";
 import { distanceKm } from "./location";
 import type { DayPlan, Method, PlanItem } from "./plan";
+import { GATE_WALK_MINUTES, INDOOR_REST_MINUTES, restOf } from "./rest";
 
 /**
  * 所要時間と移動時間の「ざっくり」の目安（分）。5月の平日の混み具合を想定した概算で、
@@ -117,10 +118,46 @@ export interface Gap {
 }
 export const gapMinutes = (g: Gap): number => g.shop + g.walk + g.buffer + g.rest;
 
+/**
+ * 昼の休憩。hotel = パークを出てホテルで休み、次の予定のパークへ戻る（away はパークを離れる時間。往復の移動・出口まで歩く時間を含む）。
+ * indoor = パークの中の涼しい屋内で休む
+ */
+export interface RestSegment {
+  type: "rest";
+  mode: "hotel" | "indoor";
+  /** 休む前にいたパークと、休んだ後に行くパーク */
+  from: ParkId;
+  to: ParkId;
+  /** パークを離れる（休む）時間の合計（分） */
+  away: number;
+  /** hotel のとき: パーク→ホテル、ホテル→次のパークの移動 */
+  out: Leg | null;
+  back: Leg | null;
+  /** ホテル（または屋内）で実際に休める時間（分） */
+  stay: number;
+}
+
 export type Segment =
   | { type: "travel"; from: Place; to: Place; leg: Leg }
   | { type: "gap"; gap: Gap }
+  | RestSegment
   | { type: "item"; item: PlanItem; ride: Ride; park: ParkId; minutes: number };
+
+/**
+ * 休憩を入れる位置（その日の予定の何番目の前か）。午前・昼の予定の後、午後・夜の予定の前。
+ * マジックキングダムでホテルへ戻る日に昼のパレードがあれば、パレードを見てから戻る。前か後に予定がなければ休憩しない（-1）
+ */
+export function restIndex(day: DayPlan, rideById: (id: string) => Ride | undefined): number {
+  const r = restOf(day);
+  if (r.mode === "none") return -1;
+  const items = day.items.filter((i) => rideById(i.rideId));
+  const late = (i: PlanItem): boolean => i.slot === "pm" || i.slot === "dinner" || i.slot === "night";
+  let at = items.findIndex(late);
+  const parade = items.findIndex((i) => rideById(i.rideId)?.kind === "parade" && (i.slot === "pm" || i.slot === "lunch"));
+  if (parade >= 0 && day.morningPark === "MK" && rideById(items[parade]!.rideId)?.park === "MK") at = Math.max(at, parade + 1);
+  if (at <= 0 || at >= items.length) return -1;
+  return day.items.indexOf(items[at]!);
+}
 
 /** 1日の流れ（ホテル → パーク → …（ホッパー）… → ホテル）と所要時間 */
 export function dayTimeline(day: DayPlan, rideById: (id: string) => Ride | undefined): { segments: Segment[]; totalMinutes: number } {
@@ -134,9 +171,26 @@ export function dayTimeline(day: DayPlan, rideById: (id: string) => Ride | undef
   let prev: { id: string; park: ParkId; shop: number; buffer: number } | null = null;
   // 食事以外で動き続けた時間（トイレ・休憩をとるか決める）
   let active = 0;
-  for (const item of day.items) {
+  const restAt = restIndex(day, rideById);
+  const rest = restOf(day);
+  for (const [idx, item] of day.items.entries()) {
     const ride = rideById(item.rideId);
     if (!ride) continue;
+    if (idx === restAt && prev && rest.mode !== "none") {
+      if (rest.mode === "hotel") {
+        // 休む前のお土産はパークを出る前に見る
+        if (prev.shop > 0) segments.push({ type: "gap", gap: { shop: prev.shop, walk: 0, buffer: 0, rest: 0 } });
+        const out = travel(prev.park, "HOTEL");
+        const back = travel("HOTEL", ride.park);
+        const stay = Math.max(0, rest.away - (out?.minutes ?? 0) - (back?.minutes ?? 0) - GATE_WALK_MINUTES * 2);
+        segments.push({ type: "rest", mode: "hotel", from: prev.park, to: ride.park, away: rest.away, out, back, stay });
+        at = ride.park;
+        prev = null;
+      } else {
+        segments.push({ type: "rest", mode: "indoor", from: prev.park, to: prev.park, away: INDOOR_REST_MINUTES, out: null, back: null, stay: INDOOR_REST_MINUTES });
+      }
+      active = 0;
+    }
     const before = at as Place;
     // ホテルのレストランは、そのホテルがあるエリアのパークの近くとして扱う
     go(ride.park);
@@ -160,7 +214,7 @@ export function dayTimeline(day: DayPlan, rideById: (id: string) => Ride | undef
   if (prev && prev.shop > 0) segments.push({ type: "gap", gap: { shop: prev.shop, walk: 0, buffer: 0, rest: 0 } });
   // 予定のないパークへの移動は描かない（予定のない日の往復や、予定のない「夕方から」のパークの経由を、確定した行程に見せない）
   go("HOTEL");
-  const totalMinutes = segments.reduce((s, x) => s + (x.type === "travel" ? x.leg.minutes : x.type === "gap" ? gapMinutes(x.gap) : x.minutes), 0);
+  const totalMinutes = segments.reduce((s, x) => s + (x.type === "travel" ? x.leg.minutes : x.type === "gap" ? gapMinutes(x.gap) : x.type === "rest" ? x.away : x.minutes), 0);
   return { segments, totalMinutes };
 }
 

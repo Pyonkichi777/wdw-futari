@@ -43,6 +43,11 @@ export function dayAdvice(day: DayPlan, rideById: (id: string) => Ride | undefin
       if (prevEnd !== null) between += s.leg.minutes;
       continue;
     }
+    if (s.type === "rest") {
+      // 昼の休憩は「空き時間」に数えない
+      if (prevEnd !== null) between += s.away;
+      continue;
+    }
     const at = t.hints.get(s.ride.id)?.at;
     if (at === undefined) continue;
     if (firstAt === null) firstAt = at;

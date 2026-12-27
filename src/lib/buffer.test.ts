@@ -50,6 +50,7 @@ describe("各予定の間: 移動（距離から）・余裕・1時間半ごと�
       for (const s of segs) {
         if (s.type === "gap") gap += s.gap.walk + s.gap.buffer + s.gap.rest;
         else if (s.type === "travel") gap += prevEnd === null ? 0 : s.leg.minutes;
+        else if (s.type === "rest") gap += prevEnd === null ? 0 : s.away;
         else {
           const at = t.hints.get(s.ride.id)!.at;
           if (prevEnd !== null) expect(at, `${d.date} ${s.ride.id}`).toBeGreaterThanOrEqual(prevEnd + gap);
@@ -97,6 +98,10 @@ describe("時短パスを予約枠の最後の時刻に乗っても（最遅）�
           if (tw !== null) tw += s.leg.minutes;
           continue;
         }
+        if (s.type === "rest") {
+          if (tw !== null) tw += s.away;
+          continue;
+        }
         const h = t.hints.get(s.ride.id)!;
         if (tw !== null && (h.window || s.item.method === "meal" || h.tentative)) {
           expect(tw, `${d.date} ${s.ride.id}`).toBeLessThanOrEqual(h.window ? h.window.to : h.at);
@@ -118,6 +123,7 @@ describe("時短パスを予約枠の最後の時刻に乗っても（最遅）�
       for (const s of dayTimeline(d, rideById).segments) {
         if (s.type === "gap") { if (tw !== null) tw += s.gap.shop + s.gap.walk + s.gap.buffer + s.gap.rest; continue; }
         if (s.type === "travel") { if (tw !== null) tw += s.leg.minutes; continue; }
+        if (s.type === "rest") { if (tw !== null) tw += s.away; continue; }
         const h = t.hints.get(s.ride.id)!;
         if (tw !== null && h.window) expect(tw, `${d.date} ${s.ride.id}`).toBeLessThanOrEqual(h.window.to);
         if (tw !== null) tw = Math.max(tw, h.at) + s.minutes;
@@ -163,7 +169,13 @@ describe("終わる時刻と、次に着く時刻（見るだけで分かるよ�
       for (const s of dayTimeline(d, rideById).segments) {
         if (s.type === "gap") between += s.gap.shop + s.gap.walk + s.gap.buffer + s.gap.rest;
         else if (s.type === "travel") between += prevEnd === null ? 0 : s.leg.minutes;
-        else {
+        else if (s.type === "rest") {
+          // 休憩は12時より前には始めない。休憩の後は、次のパークに着く時刻から数える
+          if (prevEnd !== null) {
+            prevEnd = t.rest!.backAt;
+            between = 0;
+          }
+        } else {
           const h = t.hints.get(s.ride.id)!;
           expect(h.end).toBe(h.at + s.minutes);
           if (prevEnd !== null) {

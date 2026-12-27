@@ -37,6 +37,7 @@ describe("移動の目安", () => {
       date: "2027-05-02",
       morningPark: "AK" as const,
       eveningPark: "EP" as const,
+      rest: { mode: "none" as const },
       items: [
         { rideId: "flight-of-passage", slot: "early" as const, method: "early" as const },
         { rideId: "everest", slot: "am" as const, method: "multi" as const },

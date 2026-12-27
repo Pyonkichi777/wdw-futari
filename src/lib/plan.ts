@@ -1,5 +1,6 @@
 import type { ConsensusItem, MealPeriod, ParkId, PersonId, Rank, Ride } from "../types";
 import { STAR_WARS_DAY, crowdScore, type CrowdFeed } from "./crowd";
+import { dayCapacity, isRestSetting, restOf, type RestSetting } from "./rest";
 
 /** 1日の時間の枠 */
 export type Slot = "early" | "am" | "lunch" | "pm" | "dinner" | "night";
@@ -30,6 +31,8 @@ export interface DayPlan {
   /** 夕方以降のパーク（ホッパー）。朝と同じならホッパーしない */
   eveningPark: ParkId;
   items: PlanItem[];
+  /** その日の休憩（なければ初期値＝ホテルで3時間）。2人で選ぶ。組み直しても日付ごとに残す */
+  rest?: RestSetting;
 }
 
 /** 作戦から外したもの（どこにあったか・誰が外したかを残し、元に戻せるようにする） */
@@ -179,6 +182,7 @@ function placeParkDay(day: DayPlan, pool: Entry[], placed: Set<string>, opts: { 
     placed.add(e.ride.id);
   };
   const count = (): number => day.items.filter((i) => i.method !== "meal").length;
+  const cap = Math.min(DAY_CAPACITY, dayCapacity(restOf(day)));
 
   // 朝イチ: S→Aの順に、開園前入園できる乗り物から1本
   const early = inPark
@@ -193,8 +197,9 @@ function placeParkDay(day: DayPlan, pool: Entry[], placed: Set<string>, opts: { 
   const nextSlot = (): Slot => (toggle++ % 2 === 0 ? "am" : "pm");
   for (const e of inPark) {
     if (placed.has(e.ride.id)) continue;
-    if (e.rank === "B" && (!opts.allowB || count() >= DAY_CAPACITY)) continue;
-    if (count() >= DAY_CAPACITY + 2) break;
+    // 休憩の分だけ目安を減らす。入りきらないとき、外すのはBだけ。S・Aは目安を2件まで超えて入れ、それでも入らなければ予備日（5/5）へ
+    if (e.rank === "B" && (!opts.allowB || count() >= cap)) continue;
+    if (count() >= cap + 2) break;
     const r = e.ride;
     if (r.kind === "ride") {
       if (r.lightningLane === "single") {
@@ -264,7 +269,7 @@ export function buildPlan(
   consensus: readonly ConsensusItem[],
   rideById: (id: string) => Ride | undefined,
   dates: readonly string[],
-  opts: { focusParks?: readonly ParkId[]; excluded?: readonly ExcludedItem[]; crowd?: CrowdFeed | null; fixedParks?: FixedParks } = {},
+  opts: { focusParks?: readonly ParkId[]; excluded?: readonly ExcludedItem[]; crowd?: CrowdFeed | null; fixedParks?: FixedParks; rest?: Readonly<Record<string, RestSetting>> } = {},
 ): Plan {
   const skip = new Set((opts.excluded ?? []).map((e) => e.rideId));
   const pool: Entry[] = consensus.flatMap((c, order): Entry[] => {
@@ -301,11 +306,11 @@ function placeAll(
   focusParks: readonly ParkId[],
   skip: ReadonlySet<string>,
   rideById: (id: string) => Ride | undefined,
-  opts: { excluded?: readonly ExcludedItem[]; fixedParks?: FixedParks },
+  opts: { excluded?: readonly ExcludedItem[]; fixedParks?: FixedParks; rest?: Readonly<Record<string, RestSetting>> },
 ): Plan {
   const days: DayPlan[] = dates.slice(0, PARK_IDS.length).map((date, i) => {
     const park = order[i] ?? "MK";
-    return { date, morningPark: park, eveningPark: park === "AK" ? "EP" : park, items: [] };
+    return { date, morningPark: park, eveningPark: park === "AK" ? "EP" : park, items: [], ...(opts.rest?.[date] ? { rest: opts.rest[date] } : {}) };
   });
   const placed = new Set<string>();
   for (const d of days) placeParkDay(d, pool, placed, { allowB: true });
@@ -319,7 +324,7 @@ function placeAll(
     // 本命パークは、残りが同じなら優先（本命の取りこぼし回収・もう一度乗る）
     const focusBonus = (p: ParkId): number => (focusParks.includes(p) ? PARK_IDS.length - focusParks.indexOf(p) : 0);
     const park = opts.fixedParks?.[reserveDate] ?? [...PARK_IDS].sort((a, b) => left(b) - left(a) || focusBonus(b) - focusBonus(a) || sCount(b) - sCount(a))[0] ?? "MK";
-    const reserve: DayPlan = { date: reserveDate, morningPark: park, eveningPark: park, items: [] };
+    const reserve: DayPlan = { date: reserveDate, morningPark: park, eveningPark: park, items: [], ...(opts.rest?.[reserveDate] ? { rest: opts.rest[reserveDate] } : {}) };
     placeParkDay(reserve, pool, placed, { allowB: false });
     days.push(reserve);
   }
@@ -387,6 +392,12 @@ export function keepForced(prev: Plan, next: Plan): Plan {
   }
   return out;
 }
+
+/** その日の休憩を選ぶ */
+export const setDayRest = (plan: Plan, date: string, rest: RestSetting): Plan => ({ ...plan, days: plan.days.map((d) => (d.date === date ? { ...d, rest } : d)) });
+
+/** 作戦の日ごとの休憩（組み直すときに日付ごとに引き継ぐ） */
+export const restByDate = (plan: Plan): Record<string, RestSetting> => Object.fromEntries(plan.days.flatMap((d) => (d.rest ? [[d.date, d.rest]] : [])));
 
 /** お土産を見る時間として選べる分（プルダウン） */
 export const SHOP_OPTIONS = [5, 10, 15, 20, 25, 30] as const;
@@ -524,7 +535,7 @@ export function parsePlan(data: unknown): Plan {
               ];
             })
           : [];
-        return [{ date: day.date, morningPark: day.morningPark, eveningPark: day.eveningPark, items }];
+        return [{ date: day.date, morningPark: day.morningPark, eveningPark: day.eveningPark, items, ...(isRestSetting(day.rest) ? { rest: day.rest } : {}) }];
       })
     : [];
   const excluded = Array.isArray(d.excluded)

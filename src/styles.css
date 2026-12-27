@@ -4017,3 +4017,50 @@ button.sched-tile:active .sched-icon { transform: scale(0.94); }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .pl-tags > .pl-forced { background: #1f3463; color: #a9c6ff; }
 }
+
+/* ===== 作戦: 昼の休憩 ===== */
+.rest-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 8px 0 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.rest-pick select {
+  flex: 1 1 14em;
+  font-size: 0.85rem;
+  padding: 4px 6px;
+  border-radius: 8px;
+}
+.plan-items.timeline .plan-rest {
+  margin: 6px 0;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: linear-gradient(120deg, rgba(143, 211, 255, 0.25), rgba(201, 184, 255, 0.25));
+  border: 1.5px solid rgba(143, 211, 255, 0.6);
+  list-style: none;
+}
+.plan-items.timeline .plan-rest.short {
+  border-color: var(--warn-text);
+}
+.rest-title {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--accent);
+}
+.rest-title strong {
+  color: var(--text);
+}
+.rest-sub {
+  margin: 4px 0 0;
+  font-size: 0.75rem;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.rest-warn {
+  color: var(--warn-text);
+  font-weight: 700;
+}

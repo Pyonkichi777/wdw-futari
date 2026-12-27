@@ -3,6 +3,7 @@ import { LL_LONG, LL_SHORT, LL_VERIFIED_AT, llKind, type LlKind } from "../lib/l
 import { RIDES } from "../data/rides";
 import { DAY_LIMIT_MINUTES, TRANSPORT_LABEL, dayTimeline, hoursText, travel } from "../lib/timing";
 import { WhereNow, todayInOrlando } from "./WhereNow";
+import { DEFAULT_REST, REST_AWAY_OPTIONS, SHORT_STAY_MINUTES, canRestIndoor, restOf, type RestSetting } from "../lib/rest";
 import { PARKS, parkName } from "../data/parks";
 import { rideById } from "../data/rides";
 import { ITINERARY, TRIP } from "../data/trip";
@@ -23,6 +24,8 @@ import {
   buildPlan,
   moveItem,
   keepForced,
+  setDayRest,
+  restByDate,
   needsMultiPass,
   removeItem,
   removeItems,
@@ -148,6 +151,7 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
       crowd,
       ...(base.excluded ? { excluded: base.excluded } : {}),
       ...(base.fixedParks ? { fixedParks: base.fixedParks } : {}),
+      rest: restByDate(base),
     });
     // 図鑑から手で入れたものは、組み直しても同じ日・時間・乗り方に戻す
     const kept = keepForced(cur, { ...p, days: p.days.map(routeDay) });
@@ -226,6 +230,11 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
   // 取れた予約の時刻に、前の予定から間に合わない（🔴）
   const lateWarnings: PlanWarning[] = plan.days.flatMap((d): PlanWarning[] => {
     const h = dayTimes(d, rideById, hours, fixedTimesFor(checks, d.date)).hints;
+    const dr = dayTimes(d, rideById, hours, fixedTimesFor(checks, d.date)).rest;
+    const shortRest: PlanWarning[] =
+      dr && dr.mode === "hotel" && dr.stay < SHORT_STAY_MINUTES
+        ? [{ level: "yellow", date: d.date, message: `${dayLabel(d.date)}: 昼の休憩でホテルにいられるのは${hoursText(dr.stay)}だけです（往復の移動に時間がかかるため）。日の見出しの「昼の休憩」で、パークを離れる時間を長くできます` }]
+        : [];
     const late = d.items.flatMap((i): PlanWarning[] => {
       const x = h.get(i.rideId);
       const name = rideById(i.rideId)?.nameJa ?? i.rideId;
@@ -253,7 +262,7 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
       ...(adv.noLunch ? [{ level: "yellow" as const, date: d.date, message: `${dayLabel(d.date)}: 昼の時間帯にパークにいますが、昼食が入っていません（予約なしで入れるカウンターの店も「食事」タブから選べます）` }] : []),
       ...(adv.noDinner ? [{ level: "yellow" as const, date: d.date, message: `${dayLabel(d.date)}: 夜までパークにいますが、夕食が入っていません（夜のショーの前、17:30〜18:30ごろが目安）` }] : []),
     ];
-    return [...late, ...closing, ...advice];
+    return [...late, ...closing, ...advice, ...shortRest];
   });
   const warnings = [...lateWarnings, ...checkPlan(plan, items, rideById)];
   // 優先順位・混雑予想が変わって、今の日割りがおすすめと違うとき
@@ -393,6 +402,7 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
               // 朝のパークを変えたら「この日はこのパーク」として作戦全体を組み直す。夕方からのパーク（ホッパー）だけならその日だけ変える
               parks.morningPark !== sel.morningPark ? pickPark(sel.date, parks.morningPark) : save((p) => setDayParks(p, sel.date, parks))
             }
+            onRest={(r) => save((p) => setDayRest(p, sel.date, r))}
             onMove={(id, to) => {
               // 午前／午後を手で変えたものは固定（自動の「近い順」で入れ替えない）
               const cur = sel.items.find((i) => i.rideId === id);
@@ -620,6 +630,22 @@ function NextCard({ action, onRsv, onDay }: { action: NextAction | null; onRsv: 
           </button>
         </div>
       );
+    case "rest":
+      return (
+        <div className="next-card trip">
+          <p className="next-label">{action.mode === "hotel" ? "🏨 昼の休憩" : "🏰 昼の休憩（パークの中）"}</p>
+          <p className="next-title">
+            {action.mode === "indoor"
+              ? `${action.time}ごろから、涼しい屋内のショーやレストランで${action.until}まで休む`
+              : action.step === "leave"
+                ? `${action.time}ごろパークを出て、ホテルで休む`
+                : `${action.time}ごろホテルを出て、${action.to}へ（${action.until}着）`}
+          </p>
+          <button className="next-go" onClick={() => onDay(action.date)}>
+            📅 今日の日程を見る
+          </button>
+        </div>
+      );
     case "dayDone":
       return (
         <div className="next-card trip">
@@ -639,6 +665,39 @@ function NextCard({ action, onRsv, onDay }: { action: NextAction | null; onRsv: 
         </div>
       );
   }
+}
+
+/** その日の休憩を選ぶ（毎日ホテルで休むのが基本。マジックキングダムの日だけ、パークの中で休むも選べる） */
+function RestPicker({ day, onChange }: { day: DayPlan; onChange: (r: RestSetting) => void }) {
+  const r = restOf(day);
+  const key = r.mode === "hotel" ? `hotel-${r.away}` : r.mode;
+  const mk = canRestIndoor(day.morningPark);
+  const parade = mk && day.items.some((i) => rideById(i.rideId)?.kind === "parade" && (i.slot === "pm" || i.slot === "lunch"));
+  return (
+    <label className="rest-pick">
+      <span>🏨 昼の休憩</span>
+      <select
+        value={key}
+        onChange={(e) => {
+          const v = e.target.value;
+          if (v === "none" || v === "indoor") onChange({ mode: v });
+          else {
+            const away = Number(v.replace("hotel-", ""));
+            const opt = REST_AWAY_OPTIONS.find((m) => m === away);
+            onChange(opt ? { mode: "hotel", away: opt } : DEFAULT_REST);
+          }
+        }}
+      >
+        {REST_AWAY_OPTIONS.map((m) => (
+          <option key={m} value={`hotel-${m}`}>
+            {parade ? "パレードの後に" : ""}ホテルで休む（パークを離れる {m / 60}時間）
+          </option>
+        ))}
+        {mk && <option value="indoor">パークの中の屋内ショーで休む（約1時間）</option>}
+        <option value="none">休憩なし</option>
+      </select>
+    </label>
+  );
 }
 
 /** 自動チェックの🔴🟡と「この提案で直す」（日程ではその日の分、調整では全部） */
@@ -714,6 +773,7 @@ function DayCard({
   here,
   onEdit,
   onParks,
+  onRest,
   onMove,
   onRemove,
   onZukan,
@@ -735,6 +795,7 @@ function DayCard({
   here: ParkId | "HOTEL" | null;
   onEdit: (id: string | null) => void;
   onParks: (p: { morningPark: ParkId; eveningPark: ParkId }) => void;
+  onRest: (r: RestSetting) => void;
   onMove: (id: string, to: { date: string; slot: Slot; method: Method }) => void;
   onRemove: (id: string) => void;
   onZukan: (rideId: string, anchor: string) => void;
@@ -774,6 +835,7 @@ function DayCard({
             </select>
           </label>
         </div>
+        <RestPicker day={day} onChange={onRest} />
       </div>
       <DayTimeline
         day={day}
@@ -889,6 +951,9 @@ function DayTimeline({
           </p>
         </details>
       </div>
+      {day.items.length > 0 && !times.rest && restOf(day).mode !== "none" && (
+        <p className="plan-evening-idle">🏨 午後の予定がないので、昼の休憩はありません（予定が終わったらホテルへ戻って休めます）</p>
+      )}
       {eveningIdle && (
         <p className="plan-evening-idle">
           🌙 夕方から{parkName(day.eveningPark)}の予定（ホッパー）ですが、まだ何も入っていません。行くなら移動 約{travel(day.morningPark, day.eveningPark)?.minutes ?? 30}分
@@ -924,6 +989,29 @@ function DayTimeline({
                   {seg.leg.by === "skyliner" ? "🚡" : seg.leg.by === "monorail" ? "🚝" : seg.leg.by === "bus" ? "🚌" : "🚶"} {TRANSPORT_LABEL[seg.leg.by]} {hoursText(seg.leg.minutes)} →{" "}
                   <strong>{seg.to === "HOTEL" ? "🏨 ホテル" : `📍 ${parkName(seg.to)}`}</strong>
                   {here === seg.to && <span className="here">今ここ</span>}
+                </p>
+              </li>
+            );
+          }
+          if (seg.type === "rest") {
+            const r = times.rest;
+            const icon = (l: { by: string } | null): string => (l?.by === "skyliner" ? "🚡" : l?.by === "bus" ? "🚌" : "🚶");
+            return (
+              <li key={`r${i}`} className={seg.mode === "hotel" && seg.stay < SHORT_STAY_MINUTES ? "plan-rest short" : "plan-rest"}>
+                <p className="rest-title">
+                  {seg.mode === "hotel" ? "🏨" : "🏰"} {r ? `${clock(r.leaveAt)}〜${clock(r.backAt)}` : ""}{" "}
+                  <strong>{seg.mode === "hotel" ? "ホテルで休憩" : "パークの中の涼しい屋内で休憩"}</strong>
+                </p>
+                <p className="rest-sub">
+                  {seg.mode === "hotel" ? (
+                    <>
+                      {icon(seg.out)} {seg.out ? `${TRANSPORT_LABEL[seg.out.by]} 約${seg.out.minutes}分` : ""} でホテルへ → ホテルにいるのは <strong>{hoursText(seg.stay)}</strong> → {icon(seg.back)}{" "}
+                      {seg.back ? `約${seg.back.minutes}分` : ""}で{parkName(seg.to)}へ
+                      {seg.stay < SHORT_STAY_MINUTES && <span className="rest-warn">（短め。日の見出しで長くできます）</span>}
+                    </>
+                  ) : (
+                    <>屋内のショーやレストランで約1時間、座って涼む（昼のパレードを見た後など）</>
+                  )}
                 </p>
               </li>
             );

@@ -1,4 +1,5 @@
 import { ITINERARY, TRIP } from "../data/trip";
+import { parkName } from "../data/parks";
 import type { Ride } from "../types";
 import { clock, dayTimes } from "./bookTimes";
 import { fixedTimesFor, type Checks } from "./checks";
@@ -14,6 +15,8 @@ export type NextAction =
   | { kind: "ready"; daysLeft: number }
   /** パークの日: 今からの次の予定 */
   | { kind: "next"; date: string; rideId: string; name: string; time: string; method: string; after: number }
+  /** パークの日: 昼の休憩（ホテルへ戻る・ホテルを出る・屋内で休む） */
+  | { kind: "rest"; date: string; step: "leave" | "back"; mode: "hotel" | "indoor"; time: string; until: string; to: string }
   /** パークの日: 今日の予定はもう終わった */
   | { kind: "dayDone"; date: string; hotel: string }
   /** パーク以外の旅の日（移動・ロッジなど） */
@@ -60,6 +63,22 @@ export function nextAction(now: Date, plan: Plan, checks: Checks, rideById: (id:
     .filter((x): x is { i: (typeof day.items)[number]; h: NonNullable<typeof x.h> } => x.h !== undefined && x.h.at >= minutes)
     .sort((a, b) => a.h.at - b.h.at);
   const n = upcoming[0];
+  // 昼の休憩: 休憩の前の予定が全部終わっていて、休憩がまだ終わっていなければ、休憩を先に知らせる
+  const r = times.rest;
+  if (r && minutes < r.backAt && (!n || n.h.at >= r.backAt)) {
+    // ホテルを出る時刻 = 次のパークに着く時刻 − 戻りの移動 − 入口から歩く時間
+    const leaveHotel = r.backAt - (r.back?.minutes ?? 0) - 10;
+    const step: "leave" | "back" = minutes < r.leaveAt || r.mode === "indoor" ? "leave" : "back";
+    return {
+      kind: "rest",
+      date,
+      step,
+      mode: r.mode,
+      time: clock(step === "leave" ? r.leaveAt : leaveHotel),
+      until: clock(r.backAt),
+      to: parkName(r.to),
+    };
+  }
   if (!n) return { kind: "dayDone", date, hotel: clock(times.end) };
   return {
     kind: "next",

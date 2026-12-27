@@ -53,6 +53,14 @@ describe("次にやること（作戦タブの一番上）", () => {
     expect(later).toMatchObject({ kind: "next", rideId: "dine-tusker-house", after: 0 });
   });
 
+  it("昼の休憩: 昼食の後は「パークを出てホテルへ」、ホテルにいる間は「ホテルを出て次のパークへ」", () => {
+    const withNight: Plan = { ...plan, days: [{ ...plan.days[0]!, eveningPark: "EP", items: [...plan.days[0]!.items, { rideId: "luminous", slot: "night", method: "show" }] }] };
+    const lunchDone = nextAction(new Date("2027-05-02T16:00:00Z"), withNight, {}, rideById, null); // 米東部 12:00（昼食中）
+    expect(lunchDone).toMatchObject({ kind: "rest", step: "leave", mode: "hotel" });
+    const atHotel = nextAction(new Date("2027-05-02T18:30:00Z"), withNight, {}, rideById, null); // 米東部 14:30
+    expect(atHotel).toMatchObject({ kind: "rest", step: "back", to: "エプコット" });
+  });
+
   it("予定が全部終わったら「今日はおしまい」、パーク以外の日は旅程、旅の後は出さない", () => {
     expect(nextAction(new Date("2027-05-03T03:00:00Z"), plan, {}, rideById, null)).toMatchObject({ kind: "dayDone", date: "2027-05-02" }); // 米東部 5/2 23:00
     expect(nextAction(new Date("2027-05-06T16:00:00Z"), plan, {}, rideById, null)).toMatchObject({ kind: "travel", stay: "アニマルキングダム・ロッジ" });
