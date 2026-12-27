@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { LL_LONG, LL_SHORT, LL_VERIFIED_AT, llKind, type LlKind } from "../lib/lightningLane";
 import { RIDES } from "../data/rides";
 import { DAY_LIMIT_MINUTES, TRANSPORT_LABEL, dayTimeline, hoursText, travel } from "../lib/timing";
@@ -585,50 +585,48 @@ function DayCard({
         here={here}
         render={(it, r, minutes, hint) => (
           <>
-            <ItemRow
+            <ItemLine
               ride={r}
               rank={rankOf(r.id)}
               item={it}
-              minutes={minutes}
-              time={hint?.text}
-              end={hint ? clock(hint.end) : undefined}
-              votes={voteText(r)}
+              hint={hint}
               low={isLow(r.id)}
-              onQuickRemove={() => onRemove(r.id)}
-              onZukan={() => onZukan(r.id, `pi-${day.date}-${r.id}`)}
               reserved={it.method === "meal" && r.dining && r.dining.booking !== "none" ? checks[`dine:${day.date}:${r.id}`] !== undefined : undefined}
-              onClick={() => onEdit(editing === r.id ? null : r.id)}
+              onOpen={() => onEdit(r.id)}
             />
-            <label className="shop-pick">
-              ⏳ 次までの余裕
-              <select value={it.buffer ?? DEFAULT_BUFFER} onChange={(e) => onBuffer(r.id, Number(e.target.value))} aria-label={`${r.nameJa}の後、次の予定までの余裕`}>
-                {BUFFER_OPTIONS.map((m) => (
-                  <option key={m} value={m}>
-                    {m}分
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="shop-pick">
-              🛍 終わった後にお土産を見る
-              <select value={it.shop ?? 0} onChange={(e) => onShop(r.id, Number(e.target.value))} aria-label={`${r.nameJa}の後にお土産を見る時間`}>
-                <option value={0}>なし</option>
-                {SHOP_OPTIONS.map((m) => (
-                  <option key={m} value={m}>
-                    {m}分
-                  </option>
-                ))}
-              </select>
-            </label>
             {editing === r.id && (
-              <ItemEditor
+              <ItemSheet
                 ride={r}
-                days={days}
-                current={{ date: day.date, slot: it.slot, method: it.method }}
-                onMove={(to) => onMove(r.id, to)}
-                onRemove={() => onRemove(r.id)}
-                {...(it.pinned ? { onUnpin: () => onUnpin(r.id) } : {})}
-              />
+                rank={rankOf(r.id)}
+                item={it}
+                minutes={minutes}
+                hint={hint}
+                votes={voteText(r)}
+                low={isLow(r.id)}
+                reserved={it.method === "meal" && r.dining && r.dining.booking !== "none" ? checks[`dine:${day.date}:${r.id}`] !== undefined : undefined}
+                onClose={() => onEdit(null)}
+                onBuffer={(m) => onBuffer(r.id, m)}
+                onShop={(m) => onShop(r.id, m)}
+                onZukan={() => {
+                  onEdit(null);
+                  onZukan(r.id, `pi-${day.date}-${r.id}`);
+                }}
+              >
+                <ItemEditor
+                  ride={r}
+                  days={days}
+                  current={{ date: day.date, slot: it.slot, method: it.method }}
+                  onMove={(to) => {
+                    onMove(r.id, to);
+                    onEdit(null);
+                  }}
+                  onRemove={() => {
+                    onRemove(r.id);
+                    onEdit(null);
+                  }}
+                  {...(it.pinned ? { onUnpin: () => onUnpin(r.id) } : {})}
+                />
+              </ItemSheet>
             )}
           </>
         )}
@@ -667,26 +665,33 @@ function DayTimeline({
   let lastSlot: Slot | null = null;
   return (
     <>
-      {day.items.length > 0 && (
-        <p className={totalMinutes > DAY_LIMIT_MINUTES ? "plan-total over" : "plan-total"}>
-          ⏱ 予定の時間（パーク着から、乗り物・食事・ショー・移動の合計）{hoursText(times.busy)}
-          {totalMinutes > DAY_LIMIT_MINUTES && " ・詰め込みすぎかも"}
-          <br />
-          🕗 パーク着〜ホテル着 {hoursText(Math.max(0, times.end - times.start))}
-          {times.idle >= 30 && `（うち空き時間 ${hoursText(times.idle)}。食事やショーの時刻を待つ時間で、休憩にあててもよい）`}
+      <div className="plan-clock-row">
+        <p className="plan-clock">
+          {day.items.length > 0
+            ? times.lateStart
+              ? `🕗 朝はゆっくり → ${clock(times.start)}頃から → 🏨 ${clock(times.end)}頃 ホテル着`
+              : `🕗 ${clock(times.start)} パーク着（${early ? "開園前入園" : "開園"}）→ 🏨 ${clock(times.end)}頃 ホテル着`
+            : "🕗 まだ予定がありません"}
+          {day.items.length > 0 && totalMinutes > DAY_LIMIT_MINUTES && <span className="over-tag">詰め込みすぎかも</span>}
         </p>
-      )}
-      <p className="plan-clock">
-        {day.items.length > 0 ? times.lateStart
-            ? `🕗 朝の予定なし。${clock(times.start)}頃の最初の予定に合わせて出かける → 予定が終わって 🏨 ${clock(times.end)}頃 ホテル着`
-            : `🕗 ${clock(times.start)} パーク着（${early ? "開園前入園" : "開園"}）→ 予定が終わって 🏨 ${clock(times.end)}頃 ホテル着` : "🕗 まだ予定がありません"}
-        <small>
-          {official
-            ? `公式の営業時間 ${official.early ? `開園前入園 ${official.early}・` : ""}開園 ${official.open}〜閉園 ${official.close}（${hours?.fetchedAt}取得）で計算。`
-            : "公式の営業時間がまだ出ていないため、開園9:00（開園前入園8:30）と仮定。"}
-          予約の「選ぶ時間枠」と同じ計算です。時短パスは、予約枠の最後の時刻に乗っても次の予約・食事・ショーに間に合う枠を選んでいます
-        </small>
-      </p>
+        <details className="plan-info">
+          <summary aria-label="この日の時間のくわしい説明">ⓘ</summary>
+          {day.items.length > 0 && (
+            <p>
+              ⏱ 予定の時間（パーク着から、乗り物・食事・ショー・移動の合計）{hoursText(times.busy)}
+              <br />
+              🕗 パーク着〜ホテル着 {hoursText(Math.max(0, times.end - times.start))}
+              {times.idle >= 30 && `（うち空き時間 ${hoursText(times.idle)}。食事やショーの時刻を待つ時間で、休憩にあててもよい）`}
+            </p>
+          )}
+          <p>
+            {official
+              ? `公式の営業時間 ${official.early ? `開園前入園 ${official.early}・` : ""}開園 ${official.open}〜閉園 ${official.close}（${hours?.fetchedAt}取得）で計算。`
+              : "公式の営業時間がまだ出ていないため、開園9:00（開園前入園8:30）と仮定。"}
+            予約の「選ぶ時間枠」と同じ計算です。時短パスは、予約枠の最後の時刻に乗っても次の予約・食事・ショーに間に合う枠を選んでいます。予定と予定の間には、歩く時間・余裕（ふだんは15分）・1時間半ごとのトイレ休憩を足しています。予定を押すと、余裕やお土産の時間を変えられます
+          </p>
+        </details>
+      </div>
       {eveningIdle && (
         <p className="plan-evening-idle">
           🌙 夕方から{parkName(day.eveningPark)}の予定（ホッパー）ですが、まだ何も入っていません。行くなら移動 約{travel(day.morningPark, day.eveningPark)?.minutes ?? 30}分
@@ -701,33 +706,28 @@ function DayTimeline({
             const next = nextSeg && nextSeg.type === "item" ? times.hints.get(nextSeg.ride.id) : undefined;
             const wait = next ? next.at - next.arrive : 0;
             return (
-              <li key={`g${i}`} className="plan-gap">
-                {g.shop > 0 && <span className="shop">🛍 お土産 {g.shop}分</span>}
-                {g.walk > 0 && <span>🚶 歩く 約{g.walk}分</span>}
-                {g.buffer > 0 && <span>⏳ 余裕 {g.buffer}分</span>}
-                {g.rest > 0 && <span className="rest">🚻 トイレ・休憩 {g.rest}分</span>}
-                {next && nextSeg?.type === "item" && (
-                  <span className="arrive">
-                    ➡️ 次の「{nextSeg.ride.nameJa}」に {clock(next.arrive)}頃 着く
-                    {next.fixed && next.arrive > next.at ? "（取れた予約の時刻に遅れる）" : wait >= 5 ? `（始まりまで約${wait}分待ち）` : ""}
-                  </span>
-                )}
+              <li key={`g${i}`} className={next?.late ? "plan-gap late" : "plan-gap"}>
+                {g.walk > 0 && <span>🚶 {g.walk}分</span>}
+                {g.shop > 0 && <span className="shop">🛍 {g.shop}分</span>}
+                {g.rest > 0 && <span className="rest">🚻 {g.rest}分</span>}
+                {next && nextSeg?.type === "item" && next.fixed && next.arrive > next.at ? (
+                  <span className="arrive late">🔴 {clock(next.arrive)}着で、取れた予約の時刻に遅れる</span>
+                ) : wait >= 60 ? (
+                  <span className="arrive">☕ {hoursText(wait)}あき</span>
+                ) : wait >= 15 ? (
+                  <span className="arrive">☕ {wait}分待ち</span>
+                ) : null}
               </li>
             );
           }
           if (seg.type === "travel") {
-            const toName = seg.to === "HOTEL" ? "ホテル（ポップセンチュリー）" : parkName(seg.to);
             return (
               <li key={`t${i}`} className="plan-travel-wrap">
-                <p className="plan-travel">
-                  {seg.leg.by === "skyliner" ? "🚡" : seg.leg.by === "monorail" ? "🚝" : seg.leg.by === "bus" ? "🚌" : "🚶"} {toName}へ移動 {hoursText(seg.leg.minutes)}（{TRANSPORT_LABEL[seg.leg.by]}）
+                <p className={seg.to === "HOTEL" ? "plan-travel" : `plan-travel to-park park-${seg.to}`}>
+                  {seg.leg.by === "skyliner" ? "🚡" : seg.leg.by === "monorail" ? "🚝" : seg.leg.by === "bus" ? "🚌" : "🚶"} {TRANSPORT_LABEL[seg.leg.by]} {hoursText(seg.leg.minutes)} →{" "}
+                  <strong>{seg.to === "HOTEL" ? "🏨 ホテル" : `📍 ${parkName(seg.to)}`}</strong>
+                  {here === seg.to && <span className="here">今ここ</span>}
                 </p>
-                {seg.to !== "HOTEL" && (
-                  <p className={`plan-at park-${seg.to}`}>
-                    📍 {parkName(seg.to)}
-                    {here === seg.to && <span className="here">今ここ</span>}
-                  </p>
-                )}
               </li>
             );
           }
@@ -809,6 +809,166 @@ function ItemRow({
             外す
           </button>
         )}
+      </div>
+    </div>
+  );
+}
+
+/** 予定の乗り方の短い名前（1行の表示用） */
+const METHOD_SHORT: Record<Method, string> = {
+  early: "朝イチ",
+  single: "Single Pass",
+  multi: "Multi Pass",
+  multiExtra: "追加予約",
+  singleRider: "1人乗り列",
+  standby: "並ぶ",
+  show: "上演",
+  meal: "食事",
+};
+
+/** 日ごとの予定の1行（時刻・名前・乗り方・ランク）。押すと編集の板が開く */
+function ItemLine({
+  ride,
+  rank,
+  item,
+  hint,
+  low,
+  reserved,
+  onOpen,
+}: {
+  ride: Ride;
+  rank: Rank | undefined;
+  item: PlanItem;
+  hint: TimeHint | undefined;
+  low: boolean;
+  reserved: boolean | undefined;
+  onOpen: () => void;
+}) {
+  return (
+    <button className={`plan-line${low ? " low" : ""}${hint?.late ? " late" : ""}`} onClick={onOpen} aria-label={`${ride.nameJa}（押すと、くわしく見る・変える）`}>
+      <span className="pl-time">
+        {hint ? clock(hint.at) : "—"}
+        {hint?.window && <small>枠 {clock(hint.window.from)}〜</small>}
+        {hint?.fixed && <small>取れた予約</small>}
+      </span>
+      <span className="pl-main">
+        <span className="pl-name">
+          {item.pinned && "📌 "}
+          {ride.nameJa}
+        </span>
+        <span className="pl-tags">
+          <span className={`pl-method m-${item.method}`}>{METHOD_SHORT[item.method]}</span>
+          {reserved !== undefined && <span className={reserved ? "rsv done" : "rsv todo"}>{reserved ? "✓予約済み" : "要予約"}</span>}
+          {item.suggested && <span className="pl-sug">おすすめ</span>}
+          {low && <span className="pl-low">💤</span>}
+        </span>
+      </span>
+      {rank && <span className={`plan-rank rank-${rank}`}>{rank}</span>}
+      <span className="pl-more" aria-hidden="true">
+        ›
+      </span>
+    </button>
+  );
+}
+
+/** 予定を押すと下から出る板: くわしい時刻・投票・余裕・お土産・日や乗り方の変更・外す */
+function ItemSheet({
+  ride,
+  rank,
+  item,
+  minutes,
+  hint,
+  votes,
+  low,
+  reserved,
+  onClose,
+  onBuffer,
+  onShop,
+  onZukan,
+  children,
+}: {
+  ride: Ride;
+  rank: Rank | undefined;
+  item: PlanItem;
+  minutes: number;
+  hint: TimeHint | undefined;
+  votes: string | null;
+  low: boolean;
+  reserved: boolean | undefined;
+  onClose: () => void;
+  onBuffer: (minutes: number) => void;
+  onShop: (minutes: number) => void;
+  onZukan: () => void;
+  children: ReactNode;
+}) {
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    closeRef.current?.focus();
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [onClose]);
+  return (
+    <div className="sheet-backdrop" onClick={onClose}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={`${ride.nameJa}の予定`} onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-grip" aria-hidden="true" />
+        <header className="sheet-head">
+          {rank && <span className={`plan-rank rank-${rank}`}>{rank}</span>}
+          <h4>{ride.nameJa}</h4>
+          <button ref={closeRef} className="sheet-close" onClick={onClose} aria-label="閉じる">
+            ✕
+          </button>
+        </header>
+        {hint && (
+          <p className={hint.late ? "sheet-time late" : "sheet-time"}>
+            🕐 {hint.text} → 🏁 {clock(hint.end)}頃 終わる
+            {hint.late && <strong>（取れた予約の時刻に、前の予定から間に合わない）</strong>}
+          </p>
+        )}
+        <ul className="sheet-tags">
+          <li className={`plan-method m-${item.method}`}>{METHOD_LABEL[item.method]}</li>
+          {ride.kind === "ride" && <li className={`ll ll-${llKind(ride)}`}>{LL_SHORT[llKind(ride)]}</li>}
+          <li>⏱ {hoursText(minutes)}</li>
+          {reserved !== undefined && <li className={reserved ? "rsv done" : "rsv todo"}>{reserved ? "✓ 予約済み" : "要予約・まだ"}</li>}
+          {low && <li>💤 2人とも「どちらでも」</li>}
+          {item.suggested && <li>アプリのおすすめで追加</li>}
+        </ul>
+        {votes && <p className="sheet-votes">{votes}</p>}
+        <div className="sheet-picks">
+          <label>
+            ⏳ 次の予定までの余裕
+            <select value={item.buffer ?? DEFAULT_BUFFER} onChange={(e) => onBuffer(Number(e.target.value))}>
+              {BUFFER_OPTIONS.map((m) => (
+                <option key={m} value={m}>
+                  {m}分
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            🛍 終わった後にお土産を見る
+            <select value={item.shop ?? 0} onChange={(e) => onShop(Number(e.target.value))}>
+              <option value={0}>なし</option>
+              {SHOP_OPTIONS.map((m) => (
+                <option key={m} value={m}>
+                  {m}分
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <p className="sheet-sub">日・時間帯・乗り方を変える</p>
+        {children}
+        <button className="mini sheet-zukan" onClick={onZukan}>
+          📖 図鑑でくわしく見る
+        </button>
       </div>
     </div>
   );

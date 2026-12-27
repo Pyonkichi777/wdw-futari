@@ -3344,3 +3344,283 @@ button.sched-tile:active .sched-icon { transform: scale(0.94); }
   letter-spacing: 0.03em;
   font-style: italic;
 }
+
+/* ===== 作戦: 予定を1行に（押すと下から編集の板） ===== */
+.plan-line {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 3.4rem 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 7px 8px 7px 10px;
+  border-radius: 12px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.plan-line:active {
+  transform: scale(0.99);
+}
+.plan-line.low {
+  opacity: 0.62;
+}
+.plan-line.late {
+  border-color: var(--must);
+  box-shadow: 0 0 0 2px rgba(255, 79, 109, 0.2);
+}
+.pl-time {
+  display: grid;
+  font-size: 0.95rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  line-height: 1.15;
+}
+.pl-time small {
+  font-size: 0.6rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.pl-main {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.pl-name {
+  font-weight: 700;
+  font-size: 0.92rem;
+  line-height: 1.3;
+}
+.pl-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 0.66rem;
+}
+.pl-tags > span {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-weight: 700;
+}
+.pl-method.m-early { background: #fff1c2; color: #8a5a00; }
+.pl-method.m-single { background: #ffe1e8; color: #c22950; }
+.pl-method.m-multi,
+.pl-method.m-multiExtra { background: #e3efff; color: #1d64b8; }
+.pl-method.m-meal { background: #fff0d9; color: #9a4d00; }
+.pl-method.m-show { background: #efe9ff; color: #6a4bd6; }
+.pl-tags .rsv.todo { background: #ffe1e8; color: #c22950; }
+.pl-tags .rsv.done { background: var(--ok-bg); color: var(--ok-text); }
+.pl-more {
+  font-size: 1.3rem;
+  color: var(--muted);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .pl-method.m-early { background: #4a3a10; color: #ffd66b; }
+  :root:not([data-theme="light"]) .pl-method.m-single { background: #4a1f36; color: #ffb3c4; }
+  :root:not([data-theme="light"]) .pl-method.m-multi,
+  :root:not([data-theme="light"]) .pl-method.m-multiExtra { background: #1f3463; color: #a9c6ff; }
+  :root:not([data-theme="light"]) .pl-method.m-meal { background: #4a3214; color: #ffcf8a; }
+  :root:not([data-theme="light"]) .pl-method.m-show { background: #2f2566; color: #c9b8ff; }
+  :root:not([data-theme="light"]) .pl-tags .rsv.todo { background: #4a1f36; color: #ffb3c4; }
+}
+:root[data-theme="dark"] .pl-method.m-early { background: #4a3a10; color: #ffd66b; }
+:root[data-theme="dark"] .pl-method.m-single { background: #4a1f36; color: #ffb3c4; }
+:root[data-theme="dark"] .pl-method.m-multi,
+:root[data-theme="dark"] .pl-method.m-multiExtra { background: #1f3463; color: #a9c6ff; }
+:root[data-theme="dark"] .pl-method.m-meal { background: #4a3214; color: #ffcf8a; }
+:root[data-theme="dark"] .pl-method.m-show { background: #2f2566; color: #c9b8ff; }
+:root[data-theme="dark"] .pl-tags .rsv.todo { background: #4a1f36; color: #ffb3c4; }
+
+/* 予定と予定の間・移動を細い1行に */
+.plan-items.timeline .plan-gap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin: 0 0 0 1.6em;
+  padding: 3px 0 3px 12px;
+  border-left: 2px dotted var(--line);
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+.plan-items.timeline .plan-gap .arrive {
+  font-weight: 700;
+}
+.plan-items.timeline .plan-gap .arrive.late,
+.plan-items.timeline .plan-gap.late {
+  color: var(--must);
+}
+.plan-travel.to-park,
+.plan-travel {
+  margin: 6px 0;
+  font-size: 0.8rem;
+}
+.plan-clock-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.plan-clock-row .plan-clock {
+  flex: 1;
+  margin: 0;
+}
+.over-tag {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 0.68rem;
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+.plan-info > summary {
+  list-style: none;
+  cursor: pointer;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1.5px solid var(--line);
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.plan-info > summary::-webkit-details-marker {
+  display: none;
+}
+.plan-info[open] {
+  flex: 1 0 100%;
+}
+.plan-clock-row:has(.plan-info[open]) {
+  flex-wrap: wrap;
+}
+.plan-info p {
+  margin: 6px 0 0;
+  font-size: 0.75rem;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+/* 下から出る編集の板 */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(10, 6, 30, 0.45);
+  animation: sheet-fade 0.15s ease-out;
+}
+.sheet {
+  width: min(100%, 560px);
+  max-height: 85vh;
+  overflow-y: auto;
+  padding: 8px 18px calc(18px + env(safe-area-inset-bottom));
+  border-radius: 22px 22px 0 0;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.25);
+  animation: sheet-up 0.2s ease-out;
+}
+@keyframes sheet-up {
+  from { transform: translateY(30px); opacity: 0.6; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes sheet-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.sheet-grip {
+  width: 40px;
+  height: 5px;
+  margin: 2px auto 10px;
+  border-radius: 3px;
+  background: var(--line);
+}
+.sheet-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sheet-head h4 {
+  flex: 1;
+  margin: 0;
+  font-size: 1.05rem;
+  line-height: 1.35;
+}
+.sheet-close {
+  width: 40px;
+  height: 40px;
+  min-height: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 1rem;
+}
+.sheet-time {
+  margin: 10px 0 6px;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--accent);
+}
+.sheet-time.late {
+  color: var(--must);
+}
+.sheet-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+  font-size: 0.75rem;
+}
+.sheet-tags li {
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+.sheet-votes {
+  margin: 4px 0 10px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.sheet-picks {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.sheet-picks label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.sheet-picks select {
+  font-size: 0.95rem;
+  padding: 4px 8px;
+  border-radius: 8px;
+}
+.sheet-sub {
+  margin: 4px 0;
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: var(--muted);
+}
+.sheet .plan-editor {
+  margin: 0 0 10px;
+}
+.sheet-zukan {
+  width: 100%;
+}
