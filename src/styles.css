@@ -4111,3 +4111,54 @@ button.sched-tile:active .sched-icon { transform: scale(0.94); }
   background: var(--ok-bg);
   color: var(--ok-text);
 }
+
+/* ===== 作戦: 並べ替え（ドラッグ・▲▼） ===== */
+.sort-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 8px 0 0;
+}
+.sort-bar small {
+  flex: 1 0 100%;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+.plan-line.sorting {
+  grid-template-columns: 2rem 3.2rem 1fr auto auto;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: box-shadow 0.15s, transform 0.15s;
+}
+.plan-line.sorting.dragging {
+  position: relative;
+  z-index: 3;
+  transform: scale(1.02);
+  border-color: var(--accent);
+  box-shadow: 0 10px 24px rgba(29, 127, 196, 0.35);
+  background: var(--surface);
+}
+.pl-grip {
+  display: grid;
+  place-items: center;
+  height: 44px;
+  font-size: 1.4rem;
+  color: var(--muted);
+  cursor: grab;
+  touch-action: none;
+}
+.plan-line.sorting.dragging .pl-grip {
+  cursor: grabbing;
+  color: var(--accent);
+}
+.pl-steps {
+  display: grid;
+  gap: 2px;
+}
+.pl-steps .mini {
+  min-height: 0;
+  padding: 2px 8px;
+  font-size: 0.7rem;
+}

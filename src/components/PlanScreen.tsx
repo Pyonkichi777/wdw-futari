@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { LL_LONG, LL_SHORT, LL_VERIFIED_AT, llKind, type LlKind } from "../lib/lightningLane";
 import { RIDES } from "../data/rides";
 import { DAY_LIMIT_MINUTES, TRANSPORT_LABEL, dayTimeline, hoursText, travel } from "../lib/timing";
@@ -26,6 +26,9 @@ import {
   keepForced,
   setDayRest,
   restByDate,
+  reorderDay,
+  reorderItem,
+  autoOrder,
   needsMultiPass,
   removeItem,
   removeItems,
@@ -403,6 +406,8 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
               parks.morningPark !== sel.morningPark ? pickPark(sel.date, parks.morningPark) : save((p) => setDayParks(p, sel.date, parks))
             }
             onRest={(r) => save((p) => setDayRest(p, sel.date, r))}
+            onReorder={(id, to) => save((p) => reorderItem(p, sel.date, id, to))}
+            onAutoOrder={() => save((p) => autoOrder(p, sel.date))}
             onMove={(id, to) => {
               // 午前／午後を手で変えたものは固定（自動の「近い順」で入れ替えない）
               const cur = sel.items.find((i) => i.rideId === id);
@@ -803,6 +808,8 @@ function DayCard({
   onEdit,
   onParks,
   onRest,
+  onReorder,
+  onAutoOrder,
   onMove,
   onRemove,
   onZukan,
@@ -825,6 +832,8 @@ function DayCard({
   onEdit: (id: string | null) => void;
   onParks: (p: { morningPark: ParkId; eveningPark: ParkId }) => void;
   onRest: (r: RestSetting) => void;
+  onReorder: (id: string, to: number) => void;
+  onAutoOrder: () => void;
   onMove: (id: string, to: { date: string; slot: Slot; method: Method }) => void;
   onRemove: (id: string) => void;
   onZukan: (rideId: string, anchor: string) => void;
@@ -832,6 +841,57 @@ function DayCard({
   hours: HoursFeed | null;
 }) {
   const isReserve = day.date === TRIP.parkDays[TRIP.parkDays.length - 1];
+  // 並べ替え: つまみを押したまま上下に動かすと、その場で並びと時刻が変わる（離すと確定）
+  const [sorting, setSorting] = useState(false);
+  const [drag, setDrag] = useState<{ id: string; to: number } | null>(null);
+  const dragRef = useRef<{ id: string; to: number } | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const shown = drag ? reorderDay(day, drag.id, drag.to) : day;
+  const grab = (id: string, e: ReactPointerEvent): void => {
+    e.preventDefault();
+    const from = day.items.findIndex((i) => i.rideId === id);
+    if (from < 0) return;
+    dragRef.current = { id, to: from };
+    setDrag({ id, to: from });
+    let lastY = e.clientY;
+    // 指の位置より上にある（中心が上の）予定の数 = 入れる位置
+    const target = (y: number): number =>
+      [...(listRef.current?.querySelectorAll<HTMLElement>("[data-line-id]") ?? [])]
+        .filter((el) => el.dataset.lineId !== id)
+        .filter((el) => {
+          const r = el.getBoundingClientRect();
+          return y > r.top + r.height / 2;
+        }).length;
+    const move = (ev: PointerEvent): void => {
+      lastY = ev.clientY;
+      const to = target(ev.clientY);
+      if (dragRef.current && dragRef.current.to !== to) {
+        dragRef.current = { id, to };
+        setDrag({ id, to });
+      }
+    };
+    // 画面の端に来たら自動でスクロール
+    let raf = 0;
+    const tick = (): void => {
+      if (lastY < 100) window.scrollBy(0, -10);
+      else if (lastY > window.innerHeight - 150) window.scrollBy(0, 10);
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    const up = (): void => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      cancelAnimationFrame(raf);
+      const d = dragRef.current;
+      dragRef.current = null;
+      setDrag(null);
+      if (d && d.to !== from) onReorder(d.id, d.to);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+  };
   return (
     <div id={`plan-day-${day.date}`} className={`plan-day park-${day.morningPark}${here !== null ? " today" : ""}`}>
       <div className="plan-day-head">
@@ -865,9 +925,23 @@ function DayCard({
           </label>
         </div>
         <RestPicker day={day} onChange={onRest} />
+        {day.items.length > 1 && (
+          <div className="sort-bar">
+            <button className={sorting ? "mini on" : "mini"} onClick={() => setSorting(!sorting)} aria-pressed={sorting}>
+              {sorting ? "✓ 並べ替えを終える" : "↕ 並べ替え"}
+            </button>
+            {day.manualOrder && (
+              <button className="mini" onClick={onAutoOrder}>
+                自動の並び（近い順）に戻す
+              </button>
+            )}
+            {sorting && <small>≡ を押したまま上下に動かすと、時刻もその場で変わります（▲▼でも動かせます）</small>}
+          </div>
+        )}
       </div>
+      <div ref={listRef}>
       <DayTimeline
-        day={day}
+        day={shown}
         hours={hours}
         fixed={fixedTimesFor(checks, day.date)}
         here={here}
@@ -881,6 +955,17 @@ function DayCard({
               low={isLow(r.id)}
               reserved={it.method === "meal" && r.dining && r.dining.booking !== "none" ? checks[`dine:${day.date}:${r.id}`] !== undefined : undefined}
               onOpen={() => onEdit(r.id)}
+              sort={
+                sorting
+                  ? {
+                      dragging: drag?.id === r.id,
+                      first: shown.items[0]?.rideId === r.id,
+                      last: shown.items[shown.items.length - 1]?.rideId === r.id,
+                      onGrab: (e) => grab(r.id, e),
+                      onStep: (dir) => onReorder(r.id, day.items.findIndex((i) => i.rideId === r.id) + dir),
+                    }
+                  : null
+              }
             />
             {editing === r.id && (
               <ItemSheet
@@ -934,6 +1019,7 @@ function DayCard({
           </>
         )}
       />
+      </div>
       {lowCount > 0 && (
         <button className="mini low-day" onClick={onRemoveLow}>
           💤 この日の「2人ともどちらでも」{lowCount}件をまとめて外す
@@ -1164,6 +1250,7 @@ function ItemLine({
   low,
   reserved,
   onOpen,
+  sort,
 }: {
   ride: Ride;
   rank: Rank | undefined;
@@ -1172,9 +1259,11 @@ function ItemLine({
   low: boolean;
   reserved: boolean | undefined;
   onOpen: () => void;
+  /** 並べ替えの状態のとき: つまみ（ドラッグ）と ▲▼ */
+  sort?: { dragging: boolean; first: boolean; last: boolean; onGrab: (e: ReactPointerEvent) => void; onStep: (d: -1 | 1) => void } | null;
 }) {
-  return (
-    <button className={`plan-line${low ? " low" : ""}${hint?.late ? " late" : ""}`} onClick={onOpen} aria-label={`${ride.nameJa}（押すと、くわしく見る・変える）`}>
+  const body = (
+    <>
       <span className="pl-time">
         {hint ? clock(hint.at) : "—"}
         {hint?.window && <small>枠 {clock(hint.window.from)}〜</small>}
@@ -1194,6 +1283,29 @@ function ItemLine({
         </span>
       </span>
       {rank && <span className={`plan-rank rank-${rank}`}>{rank}</span>}
+    </>
+  );
+  if (sort) {
+    return (
+      <div className={`plan-line sorting${sort.dragging ? " dragging" : ""}${low ? " low" : ""}${hint?.late ? " late" : ""}`} data-line-id={ride.id}>
+        <span className="pl-grip" onPointerDown={sort.onGrab} role="button" aria-label={`${ride.nameJa}を押したまま上下に動かす`} title="押したまま上下に動かす">
+          ≡
+        </span>
+        {body}
+        <span className="pl-steps">
+          <button className="mini" onClick={() => sort.onStep(-1)} disabled={sort.first} aria-label={`${ride.nameJa}を1つ上へ`}>
+            ▲
+          </button>
+          <button className="mini" onClick={() => sort.onStep(1)} disabled={sort.last} aria-label={`${ride.nameJa}を1つ下へ`}>
+            ▼
+          </button>
+        </span>
+      </div>
+    );
+  }
+  return (
+    <button className={`plan-line${low ? " low" : ""}${hint?.late ? " late" : ""}`} onClick={onOpen} aria-label={`${ride.nameJa}（押すと、くわしく見る・変える）`} data-line-id={ride.id}>
+      {body}
       <span className="pl-more" aria-hidden="true">
         ›
       </span>

@@ -61,6 +61,8 @@ export function orderByRoute(items: readonly PlanItem[]): PlanItem[] {
  * いったん1本の道順にまとめ、前半を午前・後半を午後に振り分け直す（行ったり来たりを減らす）
  */
 export function routeDay(d: DayPlan): DayPlan {
+  // 2人が並べ替えた日は、その並びのまま
+  if (d.manualOrder) return d;
   const movable = (i: PlanItem): boolean => (i.slot === "am" || i.slot === "pm") && i.method !== "show" && i.method !== "meal" && !i.pinned;
   const flex = d.items.filter(movable);
   if (flex.length > 1) {

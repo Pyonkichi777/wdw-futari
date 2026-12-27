@@ -33,6 +33,8 @@ export interface DayPlan {
   items: PlanItem[];
   /** その日の休憩（なければ初期値＝ホテルで3時間）。2人で選ぶ。組み直しても日付ごとに残す */
   rest?: RestSetting;
+  /** 2人が並べ替えた日（自動の「近い順」で並べ直さない）。「自動の並びに戻す」で外す */
+  manualOrder?: true;
 }
 
 /** 作戦から外したもの（どこにあったか・誰が外したかを残し、元に戻せるようにする） */
@@ -399,6 +401,43 @@ export const setDayRest = (plan: Plan, date: string, rest: RestSetting): Plan =>
 /** 作戦の日ごとの休憩（組み直すときに日付ごとに引き継ぐ） */
 export const restByDate = (plan: Plan): Record<string, RestSetting> => Object.fromEntries(plan.days.flatMap((d) => (d.rest ? [[d.date, d.rest]] : [])));
 
+/**
+ * 1日の中で予定を好きな位置へ動かす（to = 動かした後の並びでの位置）。
+ * 時間の枠は前の予定に合わせる（先頭なら次の予定に合わせる）ので、枠の順番（朝イチ→…→夜）は崩れない。
+ * 朝イチの予定を朝イチ以外の位置へ動かしたら「ふつうに並ぶ」にする（開園前入園は朝いちばんだけ）
+ */
+export function reorderDay(day: DayPlan, rideId: string, to: number): DayPlan {
+  const from = day.items.findIndex((i) => i.rideId === rideId);
+  if (from < 0) return day;
+  const rest = day.items.filter((i) => i.rideId !== rideId);
+  const at = Math.max(0, Math.min(to, rest.length));
+  const prev = rest[at - 1];
+  const next = rest[at];
+  const cur = day.items[from]!;
+  // 朝イチ（開園前入園）の後に置いたものは「午前」（朝イチの枠は開園前入園の1本だけ）
+  const slot: Slot = prev ? (prev.slot === "early" && cur.method !== "early" ? "am" : prev.slot) : next ? next.slot : cur.slot;
+  const { pinned: _p, ...base } = cur;
+  const moved: PlanItem = { ...base, slot, ...(cur.method === "early" && slot !== "early" ? { method: "standby" as const } : {}) };
+  const items = [...rest.slice(0, at), moved, ...rest.slice(at)];
+  return { ...day, items, manualOrder: true };
+}
+
+/** 並べ替えを作戦に当てる */
+export const reorderItem = (plan: Plan, date: string, rideId: string, to: number): Plan => ({
+  ...plan,
+  days: plan.days.map((d) => (d.date === date ? reorderDay(d, rideId, to) : d)),
+});
+
+/** 手で並べた日を、自動の並び（近い順）に戻す */
+export const autoOrder = (plan: Plan, date: string): Plan => ({
+  ...plan,
+  days: plan.days.map((d) => {
+    if (d.date !== date) return d;
+    const { manualOrder: _m, ...rest } = d;
+    return rest;
+  }),
+});
+
 /** お土産を見る時間として選べる分（プルダウン） */
 export const SHOP_OPTIONS = [5, 10, 15, 20, 25, 30] as const;
 const isShop = (v: unknown): v is number => typeof v === "number" && (SHOP_OPTIONS as readonly number[]).includes(v);
@@ -535,7 +574,16 @@ export function parsePlan(data: unknown): Plan {
               ];
             })
           : [];
-        return [{ date: day.date, morningPark: day.morningPark, eveningPark: day.eveningPark, items, ...(isRestSetting(day.rest) ? { rest: day.rest } : {}) }];
+        return [
+          {
+            date: day.date,
+            morningPark: day.morningPark,
+            eveningPark: day.eveningPark,
+            items,
+            ...(isRestSetting(day.rest) ? { rest: day.rest } : {}),
+            ...(day.manualOrder === true ? { manualOrder: true as const } : {}),
+          },
+        ];
       })
     : [];
   const excluded = Array.isArray(d.excluded)
