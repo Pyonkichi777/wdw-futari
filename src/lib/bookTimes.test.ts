@@ -205,3 +205,41 @@ describe("夜の枠の並び", () => {
     expect(items.map((i) => i.rideId)).toEqual(["starlight-parade", "happily-ever-after"]);
   });
 });
+
+describe("上演時刻が決まっているショーは固定（休憩や前の予定でずらさない）", () => {
+  it("1日1回のショー（ルミナス）は、休憩が長くても 21:00 のまま。間に合わなければ遅れの印", () => {
+    const d: DayPlan = {
+      date: "2027-05-01",
+      morningPark: "EP",
+      eveningPark: "EP",
+      rest: { mode: "hotel", away: 240, from: 17 * 60 + 30 },
+      items: [
+        { rideId: "remy", slot: "early", method: "early" },
+        { rideId: "soarin", slot: "am", method: "standby" },
+        { rideId: "luminous", slot: "night", method: "show" },
+      ],
+    };
+    const h = dayTimes(d, rideById).hints.get("luminous")!;
+    expect(h).toMatchObject({ at: 21 * 60, showFixed: true, late: true });
+    expect(h.arrive).toBeGreaterThan(21 * 60);
+    const ok = dayTimes({ ...d, rest: { mode: "hotel", away: 180 } }, rideById).hints.get("luminous")!;
+    expect(ok).toMatchObject({ at: 21 * 60, showFixed: true });
+    expect(ok.late).toBeUndefined();
+  });
+
+  it("1日2回のスターライトは、間に合う回（19:45 に間に合わなければ 22:00）", () => {
+    const d: DayPlan = {
+      date: "2027-05-04",
+      morningPark: "MK",
+      eveningPark: "MK",
+      rest: { mode: "hotel", away: 180, from: 17 * 60 },
+      items: [
+        { rideId: "seven-dwarfs", slot: "early", method: "early" },
+        { rideId: "haunted-mansion", slot: "am", method: "standby" },
+        { rideId: "starlight-parade", slot: "night", method: "show" },
+      ],
+    };
+    expect(dayTimes(d, rideById).hints.get("starlight-parade")!.at).toBe(22 * 60);
+    expect(dayTimes({ ...d, rest: { mode: "hotel", away: 120 } }, rideById).hints.get("starlight-parade")!.at).toBe(19 * 60 + 45);
+  });
+});

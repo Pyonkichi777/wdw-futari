@@ -52,9 +52,12 @@ describe("各予定の間: 移動（距離から）・余裕・1時間半ごと�
         else if (s.type === "travel") gap += prevEnd === null ? 0 : s.leg.minutes;
         else if (s.type === "rest") gap += prevEnd === null ? 0 : s.away;
         else {
-          const at = t.hints.get(s.ride.id)!.at;
-          if (prevEnd !== null) expect(at, `${d.date} ${s.ride.id}`).toBeGreaterThanOrEqual(prevEnd + gap);
-          prevEnd = at + s.minutes;
+          const h0 = t.hints.get(s.ride.id)!;
+          const at = h0.at;
+          // 上演時刻が固定のショーは、間に合わなければ時刻をずらさず「遅れ」の印（🔴）
+          if (prevEnd !== null && !(h0.showFixed && h0.late)) expect(at, `${d.date} ${s.ride.id}`).toBeGreaterThanOrEqual(prevEnd + gap);
+          if (prevEnd !== null && h0.showFixed && at < prevEnd + gap) expect(h0.late, `${d.date} ${s.ride.id}`).toBe(true);
+          prevEnd = Math.max(at, prevEnd === null ? at : prevEnd + gap) + s.minutes;
           gap = 0;
         }
       }
@@ -103,6 +106,11 @@ describe("時短パスを予約枠の最後の時刻に乗っても（最遅）�
           continue;
         }
         const h = t.hints.get(s.ride.id)!;
+        if (h.showFixed) {
+          if (tw !== null && tw > h.at) expect(h.late || h.worstLate, `${d.date} ${s.ride.id}`).toBe(true);
+          if (tw !== null) tw = Math.max(tw, h.at) + s.minutes;
+          continue;
+        }
         if (tw !== null && (h.window || s.item.method === "meal" || h.tentative)) {
           expect(tw, `${d.date} ${s.ride.id}`).toBeLessThanOrEqual(h.window ? h.window.to : h.at);
           checked++;
@@ -180,9 +188,10 @@ describe("終わる時刻と、次に着く時刻（見るだけで分かるよ�
           expect(h.end).toBe(h.at + s.minutes);
           if (prevEnd !== null) {
             expect(h.arrive, `${d.date} ${s.ride.id}`).toBe(prevEnd + between);
-            expect(h.arrive).toBeLessThanOrEqual(h.at);
+            if (h.showFixed && h.late) expect(h.arrive).toBeGreaterThan(h.at);
+            else expect(h.arrive).toBeLessThanOrEqual(h.at);
           }
-          prevEnd = h.end;
+          prevEnd = Math.max(h.end, h.arrive + s.minutes);
           between = 0;
         }
       }

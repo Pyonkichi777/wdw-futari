@@ -241,6 +241,10 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
     const late = d.items.flatMap((i): PlanWarning[] => {
       const x = h.get(i.rideId);
       const name = rideById(i.rideId)?.nameJa ?? i.rideId;
+      if (x?.late && x.showFixed)
+        return [{ level: "red" as const, date: d.date, message: `${dayLabel(d.date)}: 「${name}」は ${clock(x.at)} から（上演時刻は決まっていて動かせません）。前の予定からだと ${clock(x.arrive)} 着で間に合いません。前の予定を減らすか、昼の休憩を短くしてください` }];
+      if (x?.worstLate && x.showFixed)
+        return [{ level: "yellow" as const, date: d.date, message: `${dayLabel(d.date)}: 「${name}」（${clock(x.at)}から）は、前の時短パスに予約枠の最後の時刻で乗ると間に合いません。前の時短パスは枠の早めに乗る` }];
       if (x?.late) return [{ level: "red" as const, date: d.date, message: `${dayLabel(d.date)}: 取れた予約「${name}」（${clock(x.at)}）に、前の予定から間に合いません（移動・余裕・トイレ休憩を含めて計算）。前の予定を外すか動かしてください` }];
       if (x?.worstLate) return [{ level: "yellow" as const, date: d.date, message: `${dayLabel(d.date)}: 取れた予約「${name}」（${clock(x.at)}）は、前の時短パスに予約枠の最後の時刻で乗ると間に合いません。前の時短パスは枠の早めに乗る` }];
       return [];
@@ -849,6 +853,7 @@ function DayCard({
   const shown = drag ? reorderDay(day, drag.id, drag.to) : day;
   const grab = (id: string, e: ReactPointerEvent): void => {
     e.preventDefault();
+    if (!confirmMoveShow(id)) return;
     const from = day.items.findIndex((i) => i.rideId === id);
     if (from < 0) return;
     dragRef.current = { id, to: from };
@@ -962,7 +967,9 @@ function DayCard({
                       first: shown.items[0]?.rideId === r.id,
                       last: shown.items[shown.items.length - 1]?.rideId === r.id,
                       onGrab: (e) => grab(r.id, e),
-                      onStep: (dir) => onReorder(r.id, day.items.findIndex((i) => i.rideId === r.id) + dir),
+                      onStep: (dir) => {
+                        if (confirmMoveShow(r.id)) onReorder(r.id, day.items.findIndex((i) => i.rideId === r.id) + dir);
+                      },
                     }
                   : null
               }
@@ -1005,6 +1012,7 @@ function DayCard({
                   days={days}
                   current={{ date: day.date, slot: it.slot, method: it.method }}
                   onMove={(to) => {
+                    if (!confirmMoveShow(r.id)) return;
                     onMove(r.id, to);
                     onEdit(null);
                   }}
@@ -1229,6 +1237,19 @@ function ItemRow({
   );
 }
 
+/**
+ * 上演時刻が決まっているショー・パレードを動かす前に確かめる（動かしても上演時刻は変わらないため）。
+ * 動かしてよければ true
+ */
+function confirmMoveShow(rideId: string): boolean {
+  const r = rideById(rideId);
+  if (!r || !(r.showOnce || r.showTimes)) return true;
+  const when = r.showOnce ? `${r.showAt ?? "決まった時刻"}に1日1回だけ` : `1日${r.showTimes?.length ?? 0}回（${(r.showTimes ?? []).join("・")}）`;
+  return window.confirm(
+    `⚠️「${r.nameJa}」は${when}上演するので、時刻は動かせません。\n並びや日を変えても上演時刻はそのままで、前後の予定の時刻だけが変わります（間に合わなければ🔴で知らせます）。\nそれでも動かしますか？`,
+  );
+}
+
 /** 予定の乗り方の短い名前（1行の表示用） */
 const METHOD_SHORT: Record<Method, string> = {
   early: "朝イチ",
@@ -1268,6 +1289,7 @@ function ItemLine({
         {hint ? clock(hint.at) : "—"}
         {hint?.window && <small>枠 {clock(hint.window.from)}〜</small>}
         {hint?.fixed && <small>取れた予約</small>}
+        {hint?.showFixed && <small>🔒 上演時刻</small>}
       </span>
       <span className="pl-main">
         <span className="pl-name">

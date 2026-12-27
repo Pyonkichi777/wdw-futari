@@ -77,6 +77,10 @@ export interface Ride {
   showAt?: string;
   /** 閉園の時刻に上演する夜のショー（公式の営業時間が出たら、その日の閉園時刻に合わせる） */
   showAtClose?: true;
+  /** 1日1回だけの上演（上演時刻に固定。前の予定に押されてずらさない） */
+  showOnce?: true;
+  /** 1日に何回か決まった時刻に上演するもの（間に合う回を選ぶ。どれにも間に合わなければ遅れ） */
+  showTimes?: readonly string[];
 }
 
 export interface Park {

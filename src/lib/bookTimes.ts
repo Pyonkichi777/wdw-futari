@@ -40,6 +40,8 @@ export interface TimeHint {
   worstLate?: boolean;
   /** 上演時刻はまだ仮置き（公式の時刻を取り込めていない） */
   tentative?: boolean;
+  /** 上演時刻が決まっているショー・パレード（固定。前の予定に押されてずらさない）。late = 始まりに間に合わない */
+  showFixed?: boolean;
 }
 
 /** 取れた予約の時刻（rideId → 分）。食事・Single Pass・Multi Pass の実際の時刻 */
@@ -157,6 +159,29 @@ export function dayTimes(
       // 夜のショー: 閉園の時刻に上演するもの（ルミナスなど）は、公式の営業時間が出ていればその日の閉園時刻。なければ仮の時刻（なければ 20:30）
       const closeAt = ride.showAtClose ? hours?.days[day.date]?.[ride.park]?.close : undefined;
       const showAt = closeAt ? toMinutes(closeAt) : ride.showAt ? toMinutes(ride.showAt) : 20 * 60 + 30;
+      // 上演時刻が決まっているもの（1日1回・決まった回）は、その時刻に固定。前の予定に押されてずらさず、間に合わなければ知らせる
+      if (ride.showOnce || ride.showTimes) {
+        const slots = ride.showOnce || closeAt ? [showAt] : (ride.showTimes ?? []).map(toMinutes);
+        // 最遅でも間に合う回 → 着く時刻に間に合う回 → 間に合う回がなければ最後の回
+        const pick = slots.find((x) => x >= tw) ?? slots.find((x) => x >= t) ?? slots[slots.length - 1] ?? showAt;
+        const late = !first && t > pick;
+        const worstLate = !first && !late && tw > pick;
+        const how = ride.showOnce ? "1日1回の上演" : `1日${slots.length}回の上演（${slots.map(clock).join("・")}）のうち間に合う回`;
+        const src = closeAt ? "公式の閉園時刻" : "仮置き。当日アプリで確認";
+        out.set(ride.id, {
+          at: pick,
+          arrive: t,
+          end: pick + minutes,
+          text: `${clock(pick)}（${how}。${src}）`,
+          tentative: true,
+          showFixed: true,
+          ...(late ? { late: true } : {}),
+          ...(worstLate ? { worstLate: true } : {}),
+        });
+        t = Math.max(t, pick) + minutes;
+        tw = Math.max(tw, pick) + minutes;
+        continue;
+      }
       // 夜のショーと、上演時刻の目安があるショー・パレード（スターライトなど）は、その時刻に合わせる
       const at = ride.kind === "night" || ride.showAt ? Math.max(ceil30(t), showAt, ceil30(tw)) : Math.max(ceil10(t), ceil10(tw));
       const note = closeAt && at === showAt ? "公式の閉園時刻。上演時刻は当日アプリで確認" : "上演時刻は仮置き。当日アプリで確認";

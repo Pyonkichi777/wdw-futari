@@ -500,6 +500,7 @@ const BASE_RIDES: readonly Ride[] = [
     description: "ミッキーの夢の世界を、水のスクリーンの映像・炎・花火で描く夜のショー。大きな専用劇場で上演。",
     caution: "2026年4月24日から21:00開始（年末などは1晩に2〜3回の日もある）。上演日・時刻は出発の1〜2ヶ月前に確認",
     showAt: "21:00",
+    showOnce: true,
   },
   {
     id: "wonderful-world-animation",
@@ -952,6 +953,7 @@ const BASE_RIDES: readonly Ride[] = [
     caution: "上演時刻は出発の1〜2ヶ月前に確認（2026年の例: 7月は21:00、秋のフェスティバル中は21:15。5月は21:00の見込み）",
     showAt: "21:00",
     showAtClose: true,
+    showOnce: true,
   },
   {
     id: "heartbeat-of-freedom",
@@ -1506,6 +1508,7 @@ const BASE_RIDES: readonly Ride[] = [
     description: "マジックキングダムの夜のパレード。ディズニー作品の夢のような場面を、光をまとったフロートで描く。",
     caution: "2026年は多くの夜に19:45と22:00の2回（時期によっては1回だけ、休止の時期もあった）。仮で1回目の19:45。上演日・時刻は出発の1〜2ヶ月前に確認",
     showAt: "19:45",
+    showTimes: ["19:45", "22:00"],
   },
   {
     id: "adventure-friends-cavalcade",
@@ -1542,6 +1545,7 @@ const BASE_RIDES: readonly Ride[] = [
     caution: "閉園の時刻に上演。2027年5月の閉園時刻はまだ出ていないため仮で21:00（2026年7月の例は22:00）。公式の営業時間が出たら閉園時刻に合わせる",
     showAt: "21:00",
     showAtClose: true,
+    showOnce: true,
   },
 ];
 
