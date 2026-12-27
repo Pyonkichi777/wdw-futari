@@ -326,7 +326,7 @@ function Main({ me, store, banner, onSwitch, switchLabel }: { me: PersonId; stor
 function PersonPicker({ onPick, demo = false }: { onPick: (p: PersonId | null) => void; demo?: boolean }) {
   return (
     <main className="login sky-page">
-      <h1>ぞうたんディズニーツアー</h1>
+      <h1>ぞうたん Disney Tour</h1>
       <p className="lead">{demo ? "お試しモード：どちらとして使いますか？" : "はじめに、あなたはどちらですか？（あとから変更はできません）"}</p>
       <div className="picker">
         {(["toshi", "tsuma"] as const).map((p) => (
@@ -377,7 +377,7 @@ function VerifyEmail({ fb, user, onRefreshed }: { fb: FirebaseBackend; user: Aut
 function ErrorScreen({ message, onLogout }: { message: string; onLogout: () => void }) {
   return (
     <main className="login sky-page">
-      <h1>ぞうたんディズニーツアー</h1>
+      <h1>ぞうたん Disney Tour</h1>
       <p className="banner warn">{message}</p>
       <button className="link" onClick={onLogout}>
         ログアウト

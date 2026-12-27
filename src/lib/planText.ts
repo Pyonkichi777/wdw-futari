@@ -15,7 +15,7 @@ const md = (iso: string): string => `${Number(iso.slice(5, 7))}/${Number(iso.sli
  */
 export function planToText(plan: Plan, checks: Checks, rideById: (id: string) => Ride | undefined, hours: HoursFeed | null, now: Date): string {
   const lines: string[] = [];
-  lines.push("ぞうたんディズニーツアー 作戦の控え");
+  lines.push("ぞうたん Disney Tour 作戦の控え");
   lines.push(`控えた日時: ${now.toLocaleString("ja-JP")}（これより後の変更は入っていません）`);
   lines.push("時刻は目安（取れた予約は「取れた予約」と表示）");
   for (const d of plan.days) {
