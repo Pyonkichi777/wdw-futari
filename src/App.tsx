@@ -42,11 +42,11 @@ import type { Consensus, PersonId } from "./types";
 type Tab = "zukan" | "vote" | "dining" | "consensus" | "plan" | "news";
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
+  { id: "plan", label: "作戦", icon: "🗺" },
   { id: "zukan", label: "図鑑", icon: "🏰" },
   { id: "vote", label: "投票", icon: "⭐" },
   { id: "dining", label: "食事", icon: "🍽" },
   { id: "consensus", label: "合意", icon: "💖" },
-  { id: "plan", label: "作戦", icon: "🗺" },
   { id: "news", label: "ニュース", icon: "📰" },
 ];
 
@@ -123,7 +123,7 @@ function FirebaseGate({ fb }: { fb: FirebaseBackend }) {
 }
 
 function Main({ me, store, banner, onSwitch, switchLabel }: { me: PersonId; store: Store; banner?: string; onSwitch: () => void; switchLabel: string }) {
-  const [tab, setTab] = useState<Tab>("vote");
+  const [tab, setTab] = useState<Tab>("plan");
   const [votes, setVotes] = useState<AllVotes>(emptyVotes);
   const [consensus, setConsensus] = useState<Consensus>(emptyConsensus);
   const [error, setError] = useState<string | null>(null);
