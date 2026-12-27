@@ -4,7 +4,7 @@ import { parkName } from "../data/parks";
 import { BOOKING_CHIP, diningPlace } from "../lib/dining";
 import { LL_SHORT, llKind } from "../lib/lightningLane";
 import { REVIEWS } from "../data/reviews";
-import { KIND_LABEL, accessLines } from "../lib/access";
+import { KIND_LABEL, accessLines, charactersOf } from "../lib/access";
 import { rideLinks } from "../lib/links";
 import { IMPACT_LABEL, newsForRide } from "../lib/news";
 import { useNews } from "./NewsContext";
@@ -31,7 +31,6 @@ export function RideMeta({ ride }: { ride: Ride }) {
               {MEAL_LABEL[m]}
             </li>
           ))}
-          {ride.dining.characters && <li className="accent">キャラクターに会える</li>}
           <li className={ride.dining.booking === "disney" ? "reserve-ok" : "reserve-other"}>{BOOKING_CHIP[ride.dining.booking]}</li>
           {ride.dining.walkUp && <li>当日の空き待ちリストあり</li>}
         </>
@@ -139,6 +138,7 @@ export function RideCard({ ride, children, detail = false, jump, lit = false }: 
         </div>
       </header>
       <RideMeta ride={ride} />
+      <CharaLine ride={ride} />
       {detail && (
         <>
           <p className="desc">{ride.description}</p>
@@ -156,6 +156,19 @@ export function RideCard({ ride, children, detail = false, jump, lit = false }: 
         </button>
       )}
     </article>
+  );
+}
+
+/** 会えるキャラクターを、カードの上の方に目立つ帯で出す（キャラクターダイニング・グリーティング） */
+export function CharaLine({ ride }: { ride: Ride }) {
+  const c = charactersOf(ride);
+  if (!c) return null;
+  return (
+    <p className="chara-line">
+      <span className="chara-label">🐭 会えるキャラクター</span>
+      <strong>{c.names}</strong>
+      <small>{c.when}</small>
+    </p>
   );
 }
 

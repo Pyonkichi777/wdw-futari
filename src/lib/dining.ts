@@ -85,9 +85,8 @@ export function diningLines(r: Ride): AccessLine[] {
   if (!d) return [];
   const meals = d.meals.map((m) => MEAL_LABEL[m]).join("・");
   return [
-    d.characters
-      ? { label: "会えるキャラクター", value: d.characters, strong: true }
-      : { label: "キャラクター", value: "出ない（ふつうのレストラン）" },
+    // 会えるキャラクターはカードの上の帯に出すので、ここではふつうのレストランだけ書く
+    ...(d.characters ? [] : [{ label: "キャラクター", value: "出ない（ふつうのレストラン）" }]),
     { label: d.characters ? "キャラクターが出る食事" : "選べる食事", value: meals },
     ...(d.hours ? [{ label: "営業時間の目安", value: `${d.hours}（2026-10時点）` }] : []),
     { label: "予約", value: BOOKING_TEXT[d.booking](d.walkUp), strong: d.booking !== "none" },

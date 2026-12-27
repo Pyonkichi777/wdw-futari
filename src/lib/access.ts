@@ -1,3 +1,4 @@
+import { MEAL_LABEL } from "../data/dining";
 import type { GreetStyle, Ride, RideKind } from "../types";
 import { diningLines } from "./dining";
 import { MOTION_LABEL, motionDots, motionOf } from "./motion";
@@ -25,6 +26,13 @@ export interface AccessLine {
   strong?: boolean;
 }
 
+/** 会えるキャラクター（キャラクターダイニングとグリーティング）。会えないものは null。カードの上の方に目立たせて出す */
+export function charactersOf(ride: Ride): { names: string; when: string } | null {
+  if (ride.greet) return { names: ride.greet.characters, when: "グリーティング" };
+  if (ride.dining?.characters) return { names: ride.dining.characters, when: `${ride.dining.meals.map((m) => MEAL_LABEL[m]).join("・")}のテーブルに来てくれる` };
+  return null;
+}
+
 /** 「どのチケット・パスで利用できるか」を説明する行（図鑑のカードに表示） */
 export function accessLines(ride: Ride): AccessLine[] {
   const lines: AccessLine[] = [
@@ -35,7 +43,6 @@ export function accessLines(ride: Ride): AccessLine[] {
 
   if (ride.greet) {
     lines.push(
-      { label: "会えるキャラクター", value: ride.greet.characters, strong: true },
       { label: "会い方", value: GREET_STYLE_LABEL[ride.greet.style] },
       { label: "時短パス", value: "なし（グリーティングは時短パスの対象外。並んで会う）" },
     );

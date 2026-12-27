@@ -3079,3 +3079,30 @@ details.about > summary {
   line-height: inherit;
   vertical-align: baseline;
 }
+/* 会えるキャラクター（キャラクターダイニング・グリーティング）をカードの上の方で目立たせる */
+.chara-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  margin: 8px 0 4px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: linear-gradient(100deg, rgba(255, 93, 143, 0.14), rgba(227, 162, 26, 0.14));
+  border: 1px solid rgba(255, 93, 143, 0.35);
+}
+.chara-line .chara-label {
+  flex: 1 0 100%;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--pink);
+  letter-spacing: 0.04em;
+}
+.chara-line strong {
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+.chara-line small {
+  font-size: 0.72rem;
+  color: var(--muted);
+}
