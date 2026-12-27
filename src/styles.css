@@ -3737,3 +3737,175 @@ button.sched-tile:active .sched-icon { transform: scale(0.94); }
 .day-warn > ul {
   margin-top: 6px;
 }
+
+/* ===== 作戦: 予約（1本の流れ） ===== */
+.rsv-view {
+  display: grid;
+  gap: 10px;
+}
+.rsv-next-card {
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #ffd66b, #ff86ad);
+  color: #2a1b5c;
+  box-shadow: var(--shadow);
+}
+.rsv-next-card.done {
+  background: var(--ok-bg);
+  color: var(--ok-text);
+}
+.rsv-next-card p {
+  margin: 0;
+}
+.rsv-next-label {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.rsv-next-title {
+  margin: 2px 0 6px !important;
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.4;
+}
+.rsv-next-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+.rsv-next-card .rsv-left {
+  background: rgba(255, 255, 255, 0.7);
+  color: #2a1b5c;
+}
+.rsv-next-count {
+  margin-top: 4px !important;
+  font-size: 0.72rem;
+  font-weight: 700;
+  opacity: 0.85;
+}
+.rsv-filter {
+  margin: 0;
+}
+.rsv-legend > summary,
+.rsv-tips-box > summary,
+.rsv-done-box > summary,
+.ll-sheet > summary,
+.rsv-more > summary {
+  cursor: pointer;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+.rsv-view .rsv-step {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1.5px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.rsv-view .rsv-step > summary {
+  list-style: none;
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+}
+.rsv-view .rsv-step > summary::-webkit-details-marker {
+  display: none;
+}
+.rsv-view .rsv-step.is-done {
+  opacity: 0.75;
+}
+.rsv-step-head {
+  display: grid;
+  gap: 2px;
+}
+.rsv-step-head strong {
+  font-size: 0.95rem;
+}
+.rsv-step-head small {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+.rsv-tips-box,
+.rsv-done-box,
+.ll-sheet {
+  margin: 8px 0 0;
+}
+.rsv-view .rsv-list {
+  gap: 6px;
+}
+.rsv-item {
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.rsv-list .rsv-item .rsv-check {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.rsv-list .rsv-item span.rsv-main {
+  display: grid;
+  gap: 4px;
+}
+.rsv-list .rsv-item span.rsv-title {
+  display: block;
+  font-size: 0.88rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.rsv-list .rsv-item.is-done span.rsv-title {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+.rsv-list .rsv-item span.rsv-tags {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 0.68rem;
+}
+.rsv-tags > span {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--muted);
+  font-weight: 700;
+}
+.rsv-tags > .hard { color: #b3123d; }
+.rsv-tags > .rsv-pick { color: var(--accent); }
+.rsv-tags > .rsv-by { color: var(--ok-text); }
+.rsv-item .rsv-got {
+  margin: 6px 0 0 32px;
+}
+.rsv-item .rsv-got small {
+  color: var(--muted);
+  font-size: 0.7rem;
+}
+.rsv-more {
+  margin: 4px 0 0 32px;
+}
+.rsv-more p {
+  margin: 4px 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.rsv-view .ll-sheet ol {
+  margin-top: 6px;
+}
+/* チェックボックス用の大きさ指定が、取れた時刻の入力欄に当たらないようにする */
+.rsv-list .rsv-got input[type="time"] {
+  width: auto;
+  min-width: 7.5em;
+  height: auto;
+  margin: 0;
+}

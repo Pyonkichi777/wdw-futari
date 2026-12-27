@@ -462,7 +462,6 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
       {view === "rsv" && (
         <>
           <ReservationPanel plan={plan} checks={checks} onCheck={onCheck} onGotTime={onGotTime} votes={votes} onZukan={onZukan} hours={hours} />
-          <LightningLaneSheet plan={plan} />
           <LightningLaneGuide />
         </>
       )}
@@ -1188,10 +1187,10 @@ function LightningLaneSheet({ plan }: { plan: Plan }) {
   const ordered = [...rows].sort((a, b) => llDayDifficulty(b.d, rideById) - llDayDifficulty(a.d, rideById) || a.d.date.localeCompare(b.d.date));
   if (ordered.length === 0) return null;
   return (
-    <div className="plan-day ll-sheet">
-      <h3>⚡ 時短パスの段取り表</h3>
+    <details className="ll-sheet">
+      <summary>⚡ 日ごとのまとめ（時短パスの段取り表）</summary>
       <p className="note">
-        予約開始: <strong>{lightningLaneOpensJst(TRIP.checkIn)}（日本時間）</strong>。Multi Pass・Single Pass とも、ホテル宿泊者は滞在中の全日分をこの日時から買えます。Single Pass（⚡）は日付に関係なく最初に買い、Multi Pass は下の順番（取りにくい日から）で予約します。上の「予約の段取り」と同じ順番です。
+        予約開始: <strong>{lightningLaneOpensJst(TRIP.checkIn)}（日本時間）</strong>。Single Pass は日付に関係なく最初に買い、Multi Pass は下の順番（取りにくい日から）で予約します。上の一覧と同じ順番です。
       </p>
       <ol>
         {ordered.map(({ d, multi, extra, single }) => (
@@ -1210,7 +1209,7 @@ function LightningLaneSheet({ plan }: { plan: Plan }) {
         ))}
       </ol>
       <p className="note">★＝人気グループ（事前予約は1日1本まで）</p>
-    </div>
+    </details>
   );
 }
 
@@ -1307,19 +1306,84 @@ function ReservationPanel({
   const countOf = (f: NeedFilter): number => (f === "ALL" ? all.length : f === "optional" ? all.filter((t) => t.kind === "singleOptional").length : all.filter((t) => t.kind !== "singleOptional" && t.need === f).length);
   const todo = steps.flatMap((st) => st.tasks).filter((t) => checks[t.id] === undefined && t.kind !== "singleOptional");
   const next = todo[0];
-  let no = 0;
+  const nextStep = next ? steps.find((st) => st.tasks.includes(next)) : undefined;
+  const nextLeft = nextStep?.at ? daysUntil(nextStep.at) : null;
+  // 予約する順番の番号は、済んだものを含めた通し番号（順番が変わらないように）
+  const orderOf = new Map(steps.flatMap((st) => st.tasks).map((t, k) => [t.id, k + 1]));
+  type Task = (typeof steps)[number]["tasks"][number];
+  const taskItem = (t: Task) => {
+    const done = checks[t.id];
+    return (
+      <li key={t.id} id={`rsv-${t.id}`} className={done ? "rsv-item is-done" : "rsv-item"}>
+        <label className="rsv-check">
+          <input type="checkbox" checked={done !== undefined} onChange={(e) => onCheck(t.id, e.target.checked)} />
+          <span className="rsv-main">
+            <span className="rsv-title">
+              <span className="rsv-order">{orderOf.get(t.id)}.</span> {t.title}
+            </span>
+            <span className="rsv-tags">
+              {t.kind === "dining" && isHardToBook(t.rideIds[0] ?? "") && <span className="hard">🔥 取りにくい</span>}
+              {t.kind !== "singleOptional" && t.kind !== "prep" && <span className={`need need-${t.need}`}>{NECESSITY_LABEL[t.need]}</span>}
+              {t.kind === "singleOptional" && <span className="need">任意（保険）</span>}
+              {t.pick && <span className="rsv-pick">🕐 {t.pick}</span>}
+              {done && (
+                <span className="rsv-by">
+                  ✓ {done.by === "toshi" ? "Toshi" : "妻"}・{new Date(done.at).toLocaleDateString("ja-JP", { month: "numeric", day: "numeric" })}
+                </span>
+              )}
+            </span>
+          </span>
+        </label>
+        {done && canTime(t) && (
+          <div className="rsv-got">
+            {t.rideIds.map((rid) => (
+              <label key={rid}>
+                <span>{t.rideIds.length > 1 ? `${rideById(rid)?.nameJa ?? rid}：` : ""}取れた時刻</span>
+                <input type="time" value={done.got?.[rid] ?? ""} onChange={(e) => onGotTime(t.id, rid, e.target.value || null)} />
+              </label>
+            ))}
+            {!done.got && <small>入れると作戦の時刻に反映されます</small>}
+          </div>
+        )}
+        <details className="rsv-more">
+          <summary>くわしく</summary>
+          <p>{t.detail}</p>
+          {t.opens && <p className="rsv-at">📆 予約する日時: {t.opens}</p>}
+          {t.pick && <p className="rsv-at">🕐 選ぶ時間枠: {t.pick}（希望・おすすめ。取れたら上で時刻を入れる）</p>}
+          {t.rideIds.length > 0 && (
+            <div className="rsv-links">
+              {t.rideIds.map((id) => (
+                <button key={id} className="link" onClick={() => onZukan(id, `rsv-${t.id}`)}>
+                  📖 {rideById(id)?.nameJa ?? id}
+                </button>
+              ))}
+            </div>
+          )}
+        </details>
+      </li>
+    );
+  };
+  // 最初に開いておく段: まだのものが残っている最初の段（絞り込み中は全部）
+  const firstOpen = steps.find((st) => st.tasks.some((t) => checks[t.id] === undefined && t.kind !== "singleOptional"))?.id;
   return (
-    <details className="plan-day rsv-panel" id="plan-rsv" open={todo.length > 0}>
-      <summary>
-        <strong>📅 事前の予約・購入（いつ・何を・どの順番で）</strong>
-        <span className={todo.length > 0 ? "rsv todo" : "rsv done"}>{todo.length > 0 ? `残り${todo.length}件` : "すべて済み"}</span>
-      </summary>
-      {next && (
-        <p className="rsv-next">
-          👉 次にやること: <strong>{next.title}</strong>
-        </p>
-      )}
-      <div className="chips wrap" role="group" aria-label="必須度で絞り込む">
+    <div className="rsv-view" id="plan-rsv">
+      <div className={next ? "rsv-next-card" : "rsv-next-card done"}>
+        {next ? (
+          <>
+            <p className="rsv-next-label">👉 次にやること</p>
+            <p className="rsv-next-title">{next.title}</p>
+            <p className="rsv-next-when">
+              🕗 {nextStep?.when}
+              {nextLeft !== null && <span className="rsv-left">{nextLeft > 0 ? `あと${nextLeft}日` : "受付中"}</span>}
+            </p>
+            <p className="rsv-next-count">残り {todo.length}件</p>
+          </>
+        ) : (
+          <p className="rsv-next-title">✅ 事前の予約・購入はすべて済みました</p>
+        )}
+      </div>
+
+      <div className="chips wrap rsv-filter" role="group" aria-label="必須度で絞り込む">
         {NEED_FILTERS.map((f) => (
           <button key={f.id} aria-pressed={need === f.id} className={need === f.id ? "chip on" : "chip"} onClick={() => setNeed(f.id)}>
             {f.label}
@@ -1327,80 +1391,51 @@ function ReservationPanel({
           </button>
         ))}
       </div>
-      <p className="note need-legend">必須＝2人とも「絶対」／ほぼ必須＝1人が「絶対」／できれば＝「絶対」と答えた人はいない（乗りたい・どちらでも）／任意＝朝イチで乗る予定の保険</p>
+      <details className="rsv-legend">
+        <summary>ⓘ 必須度の意味</summary>
+        <p className="note">必須＝2人とも「絶対」／ほぼ必須＝1人が「絶対」／できれば＝「絶対」と答えた人はいない（乗りたい・どちらでも）／任意＝朝イチで乗る予定の保険。作戦を変えると、この一覧も自動で変わります（チェックは残ります）。🔥の店は一般的な傾向です。</p>
+      </details>
+
       {steps.map((st, i) => {
         const shown = st.tasks.filter(match);
         if (need !== "ALL" && shown.length === 0) return null;
-        const doneAll = st.tasks.length > 0 && st.tasks.every((t) => checks[t.id] !== undefined || t.kind === "singleOptional");
+        const open = shown.filter((t) => checks[t.id] === undefined);
+        const doneList = shown.filter((t) => checks[t.id] !== undefined);
+        const countable = st.tasks.filter((t) => t.kind !== "singleOptional");
+        const doneCount = countable.filter((t) => checks[t.id] !== undefined).length;
+        const doneAll = countable.length > 0 && doneCount === countable.length;
         const left = st.at ? daysUntil(st.at) : null;
         return (
-          <section key={st.id} className={doneAll ? "rsv-step is-done" : "rsv-step"}>
-            <h4>
+          <details key={st.id} className={doneAll ? "rsv-step is-done" : "rsv-step"} open={need !== "ALL" || st.id === firstOpen}>
+            <summary>
               <span className="rsv-step-no">{STEP_NO[i] ?? i + 1}</span>
-              {st.title}
-              {doneAll && <span className="rsv done">済み</span>}
-            </h4>
-            <p className="rsv-when">
-              🕗 {st.when}
-              {left !== null && <span className="rsv-left">{left > 0 ? `あと${left}日` : "受付中"}</span>}
-            </p>
-            <ul className="rsv-tips">
-              {st.tips.map((tip) => (
-                <li key={tip}>{tip}</li>
-              ))}
-            </ul>
-            {shown.length > 0 && (
-              <ol className="rsv-list">
-                {shown.map((t) => {
-                  const done = checks[t.id];
-                  no += 1;
-                  return (
-                    <li key={t.id} id={`rsv-${t.id}`} className={done ? "is-done" : undefined}>
-                      <label>
-                        <input type="checkbox" checked={done !== undefined} onChange={(e) => onCheck(t.id, e.target.checked)} />
-                        <span>
-                          <strong>
-                            <span className="rsv-order">{no}.</span> {t.title}
-                          </strong>
-                          {t.kind === "dining" && isHardToBook(t.rideIds[0] ?? "") && <small className="hard">🔥 取りにくい店。いちばん先に</small>}
-                          {t.kind !== "singleOptional" && t.kind !== "prep" && <small className={`need need-${t.need}`}>{NECESSITY_LABEL[t.need]}</small>}
-                          <small>{t.detail}</small>
-                          {t.opens && <small className="rsv-at">📆 予約する日時: {t.opens}</small>}
-                          {t.pick && <small className="rsv-at">🕐 選ぶ時間枠: {t.pick}</small>}
-                          {done ? (
-                            <small className="rsv-by">
-                              ✓ 取得済み（{done.by === "toshi" ? "Toshi" : "妻"}・{new Date(done.at).toLocaleDateString("ja-JP")}）
-                              {canTime(t) && !done.got && " ／ 取れた時刻を入れると作戦の時刻に反映されます"}
-                            </small>
-                          ) : (
-                            t.kind !== "prep" && <small className="rsv-wish">⬜ まだ取れていません（上の時間枠は希望・おすすめ）</small>
-                          )}
-                        </span>
-                      </label>
-                      {canTime(t) && (
-                        <div className="rsv-got">
-                          {t.rideIds.map((rid) => (
-                            <label key={rid}>
-                              <span>{t.rideIds.length > 1 ? `${rideById(rid)?.nameJa ?? rid}：` : ""}取れた時刻</span>
-                              <input type="time" value={done?.got?.[rid] ?? ""} onChange={(e) => onGotTime(t.id, rid, e.target.value || null)} />
-                            </label>
-                          ))}
-                        </div>
-                      )}
-                      {t.rideIds.length > 0 && (
-                        <div className="rsv-links">
-                          {t.rideIds.map((id) => (
-                            <button key={id} className="link" onClick={() => onZukan(id, `rsv-${t.id}`)}>
-                              📖 {rideById(id)?.nameJa ?? id}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </li>
-                  );
-                })}
-              </ol>
+              <span className="rsv-step-head">
+                <strong>{st.title}</strong>
+                <small>
+                  🕗 {st.when}
+                  {left !== null && <span className="rsv-left">{left > 0 ? `あと${left}日` : "受付中"}</span>}
+                </small>
+              </span>
+              {countable.length > 0 && <span className={doneAll ? "rsv done" : "rsv todo"}>{doneAll ? "✓ 済み" : `${doneCount}/${countable.length}`}</span>}
+            </summary>
+            {st.tips.length > 0 && (
+              <details className="rsv-tips-box">
+                <summary>💡 やり方のコツ（{st.tips.length}）</summary>
+                <ul className="rsv-tips">
+                  {st.tips.map((tip) => (
+                    <li key={tip}>{tip}</li>
+                  ))}
+                </ul>
+              </details>
             )}
+            {open.length > 0 && <ol className="rsv-list">{open.map(taskItem)}</ol>}
+            {doneList.length > 0 && (
+              <details className="rsv-done-box">
+                <summary>✓ 済んだもの {doneList.length}件（取れた時刻はここで入れる）</summary>
+                <ol className="rsv-list">{doneList.map(taskItem)}</ol>
+              </details>
+            )}
+            {st.id === "ll" && <LightningLaneSheet plan={plan} />}
             {st.notes.length > 0 && (
               <ul className="rsv-notes">
                 {st.notes.map((n) => (
@@ -1408,11 +1443,10 @@ function ReservationPanel({
                 ))}
               </ul>
             )}
-          </section>
+          </details>
         );
       })}
-      <p className="note">作戦を変えると、この一覧も自動で変わります（チェックは残ります）。🔥の店は一般的な傾向です。</p>
-    </details>
+    </div>
   );
 }
 
