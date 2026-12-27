@@ -3,7 +3,7 @@ import type { DiningSeed } from "./dining";
 /**
  * パークの中のふつうのレストラン（キャラクターは出ない。席で注文するテーブルサービスと、予約できるテーマのあるラウンジ）。
  * 2026-10-11 に公式サイトのレストラン一覧から作成。営業時間帯・時間の目安・料理・空き待ちリストは各店の公式ページの値。
- * 除外: 期間限定のイベント・デザートパーティー・ディナーショーのパッケージ。
+ * 除外: 期間限定のイベント・デザートパーティー・ディナーショーのパッケージ（例外: ファンタズミックの食事付きプランのハリウッド＆ヴァイン分、2026-12-27 追加）。
  */
 const IN_PARK = "パークの中";
 
@@ -488,6 +488,25 @@ export const PARK_RESTAURANTS: readonly DiningSeed[] = [
     officialPath: "/dining/epcot/hacienda-de-san-angel/",
   },
   // ---- ハリウッド・スタジオ
+  {
+    id: "park-fantasmic-pkg-hollywood-vine",
+    nameJa: "ファンタズミック！ダイニング・パッケージ（ハリウッド＆ヴァイン）",
+    nameEn: "Fantasmic! Dining Package – Hollywood & Vine",
+    park: "HS",
+    inPark: true,
+    place: "ハリウッド・スタジオ（エコー・レイク）",
+    meals: ["breakfast", "lunch", "dinner"],
+    characters: "ミニーと仲間たち（季節ごとの衣装）",
+    cuisine: "ビュッフェ＋飲み物1杯",
+    style: "buffet",
+    price: "$$$$",
+    booking: "disney",
+    walkUp: false,
+    access: IN_PARK,
+    description: "ハリウッド＆ヴァインのビュッフェに、その日の夜の「ファンタズミック！」の観覧席（予約エリアに入れる券）が付く食事プラン。昼食で食べても、夜のショーの席は確保できる。料金は大人 朝食$68／昼食・夕食$83（税・チップ別、2026-12-27 公式）。",
+    officialPath: "/dining/hollywood-studios/fantasmic-dining-package/",
+    caution: "席は予約エリアの中で先着順（指定席ではない）。入口は「美女と野獣」の劇場の隣、ショーの90分前から入れて25分前までに着く。ショーが中止でも食事は行われる。ファンタズミックを別に作戦へ入れるときは同じ日にする",
+  },
   {
     id: "park-sci-fi-dine-in",
     nameJa: "サイファイ・ダイン・イン・シアター",

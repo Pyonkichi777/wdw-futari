@@ -27,6 +27,8 @@ export const COORDS: Readonly<Record<string, readonly [number, number]>> = {
   "dine-garden-grill": [28.374039, -81.552324],
   "dine-goofy-four-seasons": [28.402718, -81.546218],
   "dine-hollywood-vine": [28.357611, -81.558975],
+  // 食事の場所＝ハリウッド＆ヴァイン
+  "park-fantasmic-pkg-hollywood-vine": [28.357611, -81.558975],
   "dine-ohana": [28.405598, -81.585454],
   "dine-topolino": [28.365546, -81.541819],
   "dine-tusker-house": [28.358584, -81.592104],
