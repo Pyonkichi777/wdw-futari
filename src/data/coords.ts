@@ -6,6 +6,8 @@ export const COORDS: Readonly<Record<string, readonly [number, number]>> = {
   "adventure-friends-cavalcade": [28.418955, -81.581198],
   "alien-saucers": [28.355385, -81.562379],
   "american-adventure": [28.367517, -81.549446],
+  // 店が11か国に散らばるため、ワールド・ショーケースの中央（アメリカ館）で代用
+  "park-world-showcase-counter": [28.367517, -81.549446],
   "astro-orbiter": [28.418493, -81.578989],
   "awesome-planet": [28.374301, -81.552138],
   "barnstormer": [28.420766, -81.578391],

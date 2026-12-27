@@ -9,7 +9,8 @@ describe("キャラクターダイニング", () => {
   it("idが重ならず、公式ページのパスがあり、どれも投票の対象", () => {
     expect(new Set(DINING.map((d) => d.id)).size).toBe(DINING.length);
     for (const d of DINING) {
-      expect(d.officialPath).toMatch(/^\/dining\/[a-z0-9-]+\/[a-z0-9-]+\/$/);
+      // 1店ではない項目（ワールド・ショーケースの食べ歩き）はパークの食事一覧のページ
+      expect(d.officialPath).toMatch(/^\/dining\/[a-z0-9-]+\/([a-z0-9-]+\/)?$/);
       expect(d.kind).toBe("dining");
       expect(d.dining?.meals.length).toBeGreaterThan(0);
       expect(RIDES).toContain(d);
