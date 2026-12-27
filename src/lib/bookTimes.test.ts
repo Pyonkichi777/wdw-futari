@@ -195,6 +195,16 @@ describe("夜のショーの上演時刻（2026年の上演時刻をもとにし
   });
 });
 
+describe("昼のパレード", () => {
+  it("フェスティバル・オブ・ファンタジーは1日1回 15:00 に固定（前の予定の直後に置かない）", () => {
+    const d: DayPlan = { date: "2027-05-02", morningPark: "MK", eveningPark: "MK", rest: { mode: "none" }, items: [{ rideId: "seven-dwarfs", slot: "early", method: "early" }, { rideId: "festival-of-fantasy", slot: "pm", method: "show" }] };
+    const h = dayTimes(d, rideById).hints.get("festival-of-fantasy")!;
+    expect(h.at).toBe(15 * 60);
+    expect(h.showFixed).toBe(true);
+    expect(h.late).toBeUndefined();
+  });
+});
+
 describe("夜の枠の並び", () => {
   it("上演時刻の早い順（スターライト 19:45 → ハピリー・エバー・アフター 21:00）", async () => {
     const { orderByRoute } = await import("./route");

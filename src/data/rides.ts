@@ -1489,7 +1489,9 @@ const BASE_RIDES: readonly Ride[] = [
     inTokyo: false,
     earlyEntry: false,
     description: "マジックキングダムの昼のパレード。火を吹くドラゴンのフロートが名物。",
-    caution: "上演時刻・上演日は出発の1〜2ヶ月前に確認",
+    caution: "1日1回。2026年4月はほとんどの日が15:00（季節によっては14:00）。仮で15:00。フロンティアランドから出てメインストリートで終わるので、見る場所によって通る時刻は10〜20分ずれる。上演時刻は出発の1〜2ヶ月前に確認",
+    showAt: "15:00",
+    showOnce: true,
   },
   {
     id: "starlight-parade",
