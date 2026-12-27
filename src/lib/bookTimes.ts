@@ -2,7 +2,7 @@ import type { Ride } from "../types";
 import type { DayPlan } from "./plan";
 import { dayTimeline, gapMinutes, type RestSegment } from "./timing";
 import { toMinutes, type HoursFeed } from "./hours";
-import { REST_EARLIEST } from "./rest";
+import { restEarliest, restOf } from "./rest";
 
 /**
  * 予約するときに選ぶ「時間枠」のおすすめ（作戦の流れから逆算した目安）。
@@ -96,8 +96,8 @@ export function dayTimes(
   for (const seg of segments) {
     if (seg.type === "rest") {
       // 昼の休憩: パークを離れる（休む）時間をそのまま足す。休憩は「空き時間」には数えない
-      // 早くても12時から（午前の予定が早く終わった日は、それまで午前の自由時間）
-      const leave = Math.max(t, REST_EARLIEST);
+      // 早くても12時（2人が選んだ時刻があればその時刻）から。前の予定が早く終わったら、それまで自由時間
+      const leave = Math.max(t, restEarliest(restOf(day)));
       rest = { ...seg, leaveAt: leave, backAt: leave + seg.away };
       t = leave + seg.away;
       tw = Math.max(tw, leave) + seg.away;

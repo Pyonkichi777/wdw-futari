@@ -151,6 +151,11 @@ export function restIndex(day: DayPlan, rideById: (id: string) => Ride | undefin
   const r = restOf(day);
   if (r.mode === "none") return -1;
   const items = day.items.filter((i) => rideById(i.rideId));
+  // 2人が「この予定の後に休む」と決めた日は、その予定の後（最後の予定なら休憩なし）
+  if (r.after) {
+    const k = items.findIndex((i) => i.rideId === r.after);
+    if (k >= 0) return k + 1 < items.length ? day.items.indexOf(items[k + 1]!) : -1;
+  }
   const late = (i: PlanItem): boolean => i.slot === "pm" || i.slot === "dinner" || i.slot === "night";
   let at = items.findIndex(late);
   const parade = items.findIndex((i) => rideById(i.rideId)?.kind === "parade" && (i.slot === "pm" || i.slot === "lunch"));

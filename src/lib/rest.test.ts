@@ -114,3 +114,42 @@ describe("休憩を始める時刻", () => {
     expect(dayTimes(d, rideById).rest?.leaveAt).toBe(12 * 60);
   });
 });
+
+describe("休憩のタイミングを自由に（どの予定の後・何時から）", () => {
+  const day: DayPlan = {
+    date: "2027-05-01",
+    morningPark: "EP",
+    eveningPark: "EP",
+    items: [
+      { rideId: "remy", slot: "early", method: "early" },
+      { rideId: "soarin", slot: "am", method: "standby" },
+      { rideId: "frozen", slot: "pm", method: "standby" },
+      { rideId: "luminous", slot: "night", method: "show" },
+    ],
+  };
+  const order = (d: DayPlan): string[] => dayTimeline(d, rideById).segments.flatMap((s) => (s.type === "rest" ? ["休憩"] : s.type === "item" ? [s.ride.id] : []));
+
+  it("自動では午前の後（午後の前）", () => {
+    expect(order(day)).toEqual(["remy", "soarin", "休憩", "frozen", "luminous"]);
+  });
+
+  it("「この予定の後」を選ぶと、その後に休む。午後の予定の後でもよい", () => {
+    expect(order({ ...day, rest: { mode: "hotel", away: 180, after: "remy" } })).toEqual(["remy", "休憩", "soarin", "frozen", "luminous"]);
+    expect(order({ ...day, rest: { mode: "hotel", away: 180, after: "frozen" } })).toEqual(["remy", "soarin", "frozen", "休憩", "luminous"]);
+  });
+
+  it("選んだ予定が作戦から消えたら自動に戻る。最後の予定の後は休憩なし", () => {
+    expect(order({ ...day, rest: { mode: "hotel", away: 180, after: "tron" } })).toEqual(["remy", "soarin", "休憩", "frozen", "luminous"]);
+    expect(order({ ...day, rest: { mode: "hotel", away: 180, after: "luminous" } })).not.toContain("休憩");
+  });
+
+  it("「何時から」を選ぶと、その時刻より前には休まない（12時より早くも遅くもできる）", () => {
+    expect(dayTimes({ ...day, rest: { mode: "hotel", away: 180, from: 14 * 60 } }, rideById).rest?.leaveAt).toBe(14 * 60);
+    expect(dayTimes({ ...day, rest: { mode: "hotel", away: 180, after: "remy", from: 10 * 60 } }, rideById).rest?.leaveAt).toBeLessThan(12 * 60);
+  });
+
+  it("休み方・長さを変えてもタイミングは残り、保存して読み直しても残る", () => {
+    const p = setDayRest({ updatedBy: null, updatedAt: null, days: [day] }, day.date, { mode: "hotel", away: 240, after: "soarin", from: 13 * 60 });
+    expect(parsePlan(JSON.parse(JSON.stringify(p))).days[0]!.rest).toEqual({ mode: "hotel", away: 240, after: "soarin", from: 13 * 60 });
+  });
+});

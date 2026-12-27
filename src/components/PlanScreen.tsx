@@ -3,7 +3,7 @@ import { LL_LONG, LL_SHORT, LL_VERIFIED_AT, llKind, type LlKind } from "../lib/l
 import { RIDES } from "../data/rides";
 import { DAY_LIMIT_MINUTES, TRANSPORT_LABEL, dayTimeline, hoursText, travel } from "../lib/timing";
 import { WhereNow, todayInOrlando } from "./WhereNow";
-import { DEFAULT_REST, REST_AWAY_OPTIONS, SHORT_STAY_MINUTES, canRestIndoor, restOf, type RestSetting } from "../lib/rest";
+import { REST_AWAY_OPTIONS, REST_FROM_OPTIONS, SHORT_STAY_MINUTES, canRestIndoor, restOf, withTiming, type RestSetting } from "../lib/rest";
 import { PARKS, parkName } from "../data/parks";
 import { rideById } from "../data/rides";
 import { ITINERARY, TRIP } from "../data/trip";
@@ -673,30 +673,59 @@ function RestPicker({ day, onChange }: { day: DayPlan; onChange: (r: RestSetting
   const key = r.mode === "hotel" ? `hotel-${r.away}` : r.mode;
   const mk = canRestIndoor(day.morningPark);
   const parade = mk && day.items.some((i) => rideById(i.rideId)?.kind === "parade" && (i.slot === "pm" || i.slot === "lunch"));
+  const timing = r.mode === "none" ? {} : { ...(r.after ? { after: r.after } : {}), ...(r.from !== undefined ? { from: r.from } : {}) };
+  // 休み方・長さを変えても、2人が選んだタイミングは残す
+  const pick = (v: string): void => {
+    if (v === "none") return onChange({ mode: "none" });
+    if (v === "indoor") return onChange({ mode: "indoor", ...timing });
+    const opt = REST_AWAY_OPTIONS.find((m) => m === Number(v.replace("hotel-", "")));
+    onChange({ mode: "hotel", away: opt ?? 180, ...timing });
+  };
+  const after = r.mode !== "none" && r.after && day.items.some((i) => i.rideId === r.after) ? r.after : "";
   return (
-    <label className="rest-pick">
-      <span>🏨 昼の休憩</span>
-      <select
-        value={key}
-        onChange={(e) => {
-          const v = e.target.value;
-          if (v === "none" || v === "indoor") onChange({ mode: v });
-          else {
-            const away = Number(v.replace("hotel-", ""));
-            const opt = REST_AWAY_OPTIONS.find((m) => m === away);
-            onChange(opt ? { mode: "hotel", away: opt } : DEFAULT_REST);
-          }
-        }}
-      >
-        {REST_AWAY_OPTIONS.map((m) => (
-          <option key={m} value={`hotel-${m}`}>
-            {parade ? "パレードの後に" : ""}ホテルで休む（パークを離れる {m / 60}時間）
-          </option>
-        ))}
-        {mk && <option value="indoor">パークの中の屋内ショーで休む（約1時間）</option>}
-        <option value="none">休憩なし</option>
-      </select>
-    </label>
+    <div className="rest-pick">
+      <label className="rest-row">
+        <span>🏨 昼の休憩</span>
+        <select value={key} onChange={(e) => pick(e.target.value)}>
+          {REST_AWAY_OPTIONS.map((m) => (
+            <option key={m} value={`hotel-${m}`}>
+              {parade && !after ? "パレードの後に" : ""}ホテルで休む（パークを離れる {m / 60}時間）
+            </option>
+          ))}
+          {mk && <option value="indoor">パークの中の屋内ショーで休む（約1時間）</option>}
+          <option value="none">休憩なし</option>
+        </select>
+      </label>
+      {r.mode !== "none" && (
+        <div className="rest-timing">
+          <label>
+            <span>いつ休む</span>
+            <select value={after} onChange={(e) => onChange(withTiming(r, { ...timing, after: e.target.value || undefined }))}>
+              <option value="">自動（昼食の後{parade ? "・パレードの後" : ""}）</option>
+              {day.items.slice(0, -1).map((i) => (
+                <option key={i.rideId} value={i.rideId}>
+                  「{rideById(i.rideId)?.nameJa ?? i.rideId}」の後
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span>何時から</span>
+            <select
+              value={r.from ?? ""}
+              onChange={(e) => onChange(withTiming(r, { ...timing, from: e.target.value === "" ? undefined : Number(e.target.value) }))}
+            >
+              <option value="">自動（早くても12:00）</option>
+              {REST_FROM_OPTIONS.map((m) => (
+                <option key={m} value={m}>
+                  {clock(m)}より後
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -870,6 +899,21 @@ function DayCard({
                   onEdit(null);
                   onZukan(r.id, `pi-${day.date}-${r.id}`);
                 }}
+                restAfter={(() => {
+                  const cur = restOf(day);
+                  const isLast = day.items[day.items.length - 1]?.rideId === r.id;
+                  if (isLast) return null;
+                  const on = cur.mode !== "none" && cur.after === r.id;
+                  const timing = cur.mode === "none" ? {} : cur.from !== undefined ? { from: cur.from } : {};
+                  return {
+                    on,
+                    label: cur.mode === "indoor" ? "🏰 この予定の後に、屋内で休む" : "🏨 この予定の後にホテルで休む",
+                    toggle: () => {
+                      onRest(withTiming(cur, on ? timing : { ...timing, after: r.id }));
+                      onEdit(null);
+                    },
+                  };
+                })()}
               >
                 <ItemEditor
                   ride={r}
@@ -1171,6 +1215,7 @@ function ItemSheet({
   onBuffer,
   onShop,
   onZukan,
+  restAfter,
   children,
 }: {
   ride: Ride;
@@ -1185,6 +1230,8 @@ function ItemSheet({
   onBuffer: (minutes: number) => void;
   onShop: (minutes: number) => void;
   onZukan: () => void;
+  /** この予定の後に昼の休憩を入れる（最後の予定では null）。on = 今この予定の後に休む設定 */
+  restAfter: { on: boolean; label: string; toggle: () => void } | null;
   children: ReactNode;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -1251,6 +1298,11 @@ function ItemSheet({
             </select>
           </label>
         </div>
+        {restAfter && (
+          <button className={restAfter.on ? "sheet-rest on" : "sheet-rest"} onClick={restAfter.toggle}>
+            {restAfter.on ? "✓ この予定の後に休む（押すと自動に戻す）" : restAfter.label}
+          </button>
+        )}
         <p className="sheet-sub">日・時間帯・乗り方を変える</p>
         {children}
         <button className="mini sheet-zukan" onClick={onZukan}>
