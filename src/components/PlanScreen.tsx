@@ -1730,16 +1730,17 @@ function ItemLine({
         {hint?.fixed && <small>取れた予約</small>}
         {hint?.manual && <small>✋ 決めた時刻</small>}
         {hint?.showFixed && <small>🔒 上演時刻</small>}
+        {/* 時短パスの印は時刻の下に（名前の行を増やさない） */}
+        {llMark(ride) && (
+          <small className={`pl-ll ll-${llKind(ride)}`} title={llLabel(ride)}>
+            {llMark(ride)}
+          </small>
+        )}
       </span>
       <span className="pl-main">
         <span className="pl-name">
           {item.pinned && "📌 "}
           {ride.nameJa}
-          {llMark(ride) && (
-            <small className={`pl-ll ll-${llKind(ride)}`} title={llLabel(ride)}>
-              {llMark(ride)}
-            </small>
-          )}
         </span>
         <span className="pl-tags">
           <span className={`pl-method m-${item.method}`}>{item.when ? `${item.method === "singleRider" ? "1人乗り列・" : ""}${WHEN_LABEL[item.when]}` : METHOD_SHORT[item.method]}</span>

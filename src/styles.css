@@ -4850,18 +4850,32 @@ details#plan-check > summary {
   font-size: 0.82rem;
   background: rgba(229, 72, 94, 0.14);
 }
-/* 予定の名前の横の時短パスの印（SP・MP T1・MP T2） */
-.pl-name .pl-ll {
-  margin-left: 6px;
+/* 時刻の下の時短パスの印（SP・MP T1・MP T2） */
+.pl-time .pl-ll {
+  justify-self: start;
+  margin-top: 3px;
   padding: 0 6px;
   border-radius: 6px;
-  font-size: 0.66rem;
+  font-size: 0.62rem;
   font-weight: 800;
-  vertical-align: middle;
+  line-height: 1.5;
   border: 1px solid currentColor;
   opacity: 0.85;
   white-space: nowrap;
 }
-.pl-ll.ll-singleOnly { color: #e5485e; }
-.pl-ll.ll-multiTier1 { color: #d79a00; }
-.pl-ll.ll-multi { color: #4a8fe0; }
+.pl-time .pl-ll.ll-singleOnly { color: #e5485e; }
+.pl-time .pl-ll.ll-multiTier1 { color: #d79a00; }
+.pl-time .pl-ll.ll-multi { color: #4a8fe0; }
+/* 時刻の下の印は枠だけ（ほかの時短パスの札の色より優先） */
+.pl-time .pl-ll { background: transparent !important; }
+.pl-time .pl-ll.ll-singleOnly { color: #e5485e !important; }
+.pl-time .pl-ll.ll-multiTier1 { color: #d79a00 !important; }
+.pl-time .pl-ll.ll-multi { color: #4a8fe0 !important; }
+:root[data-theme="dark"] .pl-time .pl-ll.ll-singleOnly { color: #ff8fa6 !important; }
+:root[data-theme="dark"] .pl-time .pl-ll.ll-multiTier1 { color: #ffd166 !important; }
+:root[data-theme="dark"] .pl-time .pl-ll.ll-multi { color: #8fbaff !important; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .pl-time .pl-ll.ll-singleOnly { color: #ff8fa6 !important; }
+  :root:not([data-theme="light"]) .pl-time .pl-ll.ll-multiTier1 { color: #ffd166 !important; }
+  :root:not([data-theme="light"]) .pl-time .pl-ll.ll-multi { color: #8fbaff !important; }
+}
