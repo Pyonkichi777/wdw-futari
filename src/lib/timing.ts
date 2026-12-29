@@ -17,6 +17,17 @@ function standbyWait(r: Ride): number {
   return 15;
 }
 
+/**
+ * 並ぶ待ち時間の、時間帯による倍率（アプリ独自のざっくりした目安。当日は公式アプリの待ち時間で判断）。
+ * 開園直後の1時間はいちばん空く（×0.5）、昼（11〜17時）は混む（×1.2）、夜（19時以降。夜のショーの場所取りで人が減る）は×0.7
+ */
+export function standbyFactor(at: number, open: number): number {
+  if (at < open + 60) return 0.5;
+  if (at >= 19 * 60) return 0.7;
+  if (at >= 11 * 60 && at < 17 * 60) return 1.2;
+  return 1;
+}
+
 /** 歩く速さ（混雑の中で、km/時）と、道が直線より長くなる割合 */
 const WALK_KMH = 3;
 const PATH_FACTOR = 1.4;

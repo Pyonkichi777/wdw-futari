@@ -1,6 +1,6 @@
 import type { Ride } from "../types";
 import type { DayPlan } from "./plan";
-import { dayTimeline, gapMinutes, type RestSegment } from "./timing";
+import { dayTimeline, gapMinutes, standbyFactor, type RestSegment } from "./timing";
 import { toMinutes, type HoursFeed } from "./hours";
 import { restEarliest, restOf } from "./rest";
 
@@ -17,6 +17,7 @@ import { restEarliest, restOf } from "./rest";
  */
 const OPEN = 9 * 60;
 const EARLY_OPEN = 8 * 60 + 30;
+const NIGHT_STANDBY = 19 * 60;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 export const clock = (m: number): string => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
@@ -213,7 +214,8 @@ export function dayTimes(
       tw = at + minutes;
       continue;
     }
-    const best = ceil10(t);
+    // 夜に並ぶもの（Multi Pass を使わない日の人気の乗り物）は、待ちが短くなる 19:00 から（それより早く着いたら、それまで自由時間）
+    const best = item.when === "night" ? Math.max(ceil10(t), NIGHT_STANDBY) : ceil10(t);
     if (item.method === "multi" || item.method === "multiExtra" || item.method === "single") {
       // 予約するのは「到着枠」（1時間）。体験を始める目安と、最遅の到着（前の時短パスを枠の最後に乗った場合）の両方が入る枠を選ぶ
       const from = Math.max(Math.floor(best / 30) * 30, Math.ceil((tw - 60) / 30) * 30);
@@ -223,9 +225,13 @@ export function dayTimes(
       // 最遅: この枠の最後の時刻に乗った場合
       tw = Math.max(tw, from + 60) + minutes;
     } else {
-      out.set(ride.id, { at: best, arrive: t, end: best + minutes, text: `${clock(best)}頃` });
-      t = best + minutes;
-      tw = Math.max(tw, best) + minutes;
+      // 並ぶ乗り物は、時間帯で待ち時間が変わる（開園直後・夜は短く、昼は長く）
+      const ride10 = 10;
+      const m = item.method === "standby" && ride.kind === "ride" && ride.lightningLane !== "none" ? ride10 + Math.round(((minutes - ride10) * standbyFactor(best, open)) / 5) * 5 : minutes;
+      busy += m - minutes;
+      out.set(ride.id, { at: best, arrive: t, end: best + m, text: `${clock(best)}頃` });
+      t = best + m;
+      tw = Math.max(tw, best) + m;
     }
   }
   return { start, end: t, busy, idle: Math.max(0, t - start - busy), hints: out, official: h !== undefined, lateStart, rest };
