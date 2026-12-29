@@ -1871,7 +1871,7 @@ button.glass {
 
 /* ---------------------------------------------------------------- 作戦 */
 .tabs {
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(4, 1fr);
 }
 .tab {
   font-size: 0.68rem;
@@ -4548,4 +4548,63 @@ button.sched-tile:active .sched-icon { transform: scale(0.94); }
 }
 .sheet .plan-parks {
   margin-bottom: 8px;
+}
+/* 「決める」の中の切り替え（投票・食事・合意） */
+.decide-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  margin: 0 0 12px;
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--surface-2);
+}
+.decide-tabs .dt {
+  padding: 8px 4px;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.decide-tabs .dt.on {
+  background: var(--surface);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+}
+/* 作戦の「旅の全体」の中の旅の予定 */
+.trip-overview .trip-box {
+  margin: 10px 12px 12px;
+}
+/* 作戦タブ以外の細い帯 */
+.top-slim {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: calc(8px + env(safe-area-inset-top)) 16px 8px;
+  border-radius: 0 0 18px 18px;
+  background: linear-gradient(120deg, #2a1b5c 0%, #4b2a7a 60%, #8a4a7a 100%);
+  color: #fff;
+}
+.top-slim .ts-title {
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+.top-slim .ts-title strong {
+  font-size: 1rem;
+}
+.top-slim .countdown {
+  margin: 0;
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+.top-slim .countdown strong {
+  font-size: 1rem;
+}
+.top-slim .theme-toggle {
+  position: static;
+  flex: 0 0 auto;
+  margin-left: auto;
+  transform: none;
+  white-space: nowrap;
 }

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointer
 import { LL_LONG, LL_SHORT, LL_VERIFIED_AT, llKind, type LlKind } from "../lib/lightningLane";
 import { llStatus } from "../lib/llLive";
 import { LlStatusNote } from "./LlStatusNote";
+import { TripBox } from "./TripBox";
 import { newDaySaveId, restoreDay, type DaySave } from "../lib/daySaves";
 import { rideRanks } from "../lib/popularity";
 import { RIDES } from "../data/rides";
@@ -362,6 +363,7 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
                 {!overviewOpen && peek && <small>{peek}</small>}
               </summary>
               <ScheduleHero days={plan.days} today={today} onJump={openDay} />
+              <TripBox />
               {!live && <NextCard action={action} onRsv={() => setView("rsv")} onDay={openDay} />}
             </details>
           </>

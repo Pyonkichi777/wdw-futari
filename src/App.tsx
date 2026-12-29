@@ -10,7 +10,6 @@ import { ConsensusScreen } from "./components/ConsensusScreen";
 import { BannerButton } from "./components/BannerButton";
 import { Countdown } from "./components/Countdown";
 import { TitleLockup } from "./components/TitleLockup";
-import { TripBox } from "./components/TripBox";
 import { ScrollTopButton, scrollToTop } from "./components/ScrollTopButton";
 import { Skyline } from "./components/Skyline";
 import { DiningScreen } from "./components/DiningScreen";
@@ -45,14 +44,31 @@ import type { Consensus, PersonId } from "./types";
 
 type Tab = "zukan" | "vote" | "dining" | "consensus" | "plan" | "news";
 
-const TABS: { id: Tab; label: string; icon: string }[] = [
+/** 下のメニュー（4つ）。「決める」の中は 投票・食事・合意 を上の切り替えで選ぶ */
+type NavId = "plan" | "zukan" | "decide" | "news";
+const NAV: { id: NavId; label: string; icon: string }[] = [
   { id: "plan", label: "作戦", icon: "🗺" },
   { id: "zukan", label: "図鑑", icon: "🏰" },
-  { id: "vote", label: "投票", icon: "⭐" },
-  { id: "dining", label: "食事", icon: "🍽" },
-  { id: "consensus", label: "合意", icon: "💖" },
+  { id: "decide", label: "決める", icon: "💬" },
   { id: "news", label: "ニュース", icon: "📰" },
 ];
+type DecideTab = "vote" | "dining" | "consensus";
+const DECIDE_TABS: { id: DecideTab; label: string }[] = [
+  { id: "vote", label: "⭐ 投票" },
+  { id: "dining", label: "🍽 食事" },
+  { id: "consensus", label: "💖 合意" },
+];
+const isDecide = (t: Tab): t is DecideTab => t === "vote" || t === "dining" || t === "consensus";
+const navOf = (t: Tab): NavId => (isDecide(t) ? "decide" : t);
+const DECIDE_KEY = "wdw-futari:decide-tab";
+function readDecide(): DecideTab {
+  try {
+    const v = localStorage.getItem(DECIDE_KEY);
+    return v === "vote" || v === "dining" || v === "consensus" ? v : "consensus";
+  } catch {
+    return "consensus";
+  }
+}
 
 const DEMO_PERSON_KEY = "wdw-futari:demo:person";
 
@@ -223,10 +239,22 @@ function Main({ me, store, banner, onSwitch, switchLabel }: { me: PersonId; stor
   const switchTab = (next: Tab): void => {
     // 今いるタブをもう一度押したら一番上へ戻る
     if (next === tab) scrollToTop();
+    if (isDecide(next)) {
+      try {
+        localStorage.setItem(DECIDE_KEY, next);
+      } catch {
+        // 保存できない環境では、その場だけ
+      }
+    }
     setTab(next);
     setFocus(null);
     setBack(null);
   };
+  const switchNav = (n: NavId): void => {
+    if (n === "decide") switchTab(isDecide(tab) ? tab : readDecide());
+    else switchTab(n);
+  };
+
 
   // 作戦 → 図鑑 へ飛んだときの「戻る」先（作戦のどの項目から来たか）
   const [back, setBack] = useState<{ tab: Tab; anchor: string } | null>(null);
@@ -259,28 +287,40 @@ function Main({ me, store, banner, onSwitch, switchLabel }: { me: PersonId; stor
 
   return (
     <div className="app">
-      <header
-        className={`${photo ? "top sky has-photo" : "top sky"}${compact ? " compact" : ""}`}
-        style={photo ? { backgroundImage: `linear-gradient(160deg, rgba(20, 12, 50, 0.85) 0%, rgba(20, 12, 50, 0.55) 40%, rgba(20, 12, 50, 0.1) 72%), url(${photo})` } : undefined}
-      >
-        <div className="top-text">
-          <TitleLockup />
+      {tab === "plan" ? (
+        <header
+          className={`${photo ? "top sky has-photo" : "top sky"}${compact ? " compact" : ""}`}
+          style={photo ? { backgroundImage: `linear-gradient(160deg, rgba(20, 12, 50, 0.85) 0%, rgba(20, 12, 50, 0.55) 40%, rgba(20, 12, 50, 0.1) 72%), url(${photo})` } : undefined}
+        >
+          <div className="top-text">
+            <TitleLockup />
+            <Countdown />
+            <p className="sub">{PERSON_LABEL[me]}として使用中</p>
+          </div>
+          <button className="link" onClick={onSwitch}>
+            {switchLabel}
+          </button>
+          <button className="theme-toggle" onClick={() => setTheme(nextTheme(theme))} aria-label={`画面の明るさ: ${THEME_LABEL[theme]}（押すと切り替え）`}>
+            {THEME_LABEL[theme]}
+          </button>
+          {!photo && <Skyline />}
+          {!compact && <BannerButton hasPhoto={photo !== null} onSave={(d) => store.saveBanner(d).catch(report)} />}
+          <button className="compact-toggle" onClick={() => setCompact(!compact)} aria-pressed={compact}>
+            {compact ? "▼ 写真を大きく" : "▲ 小さく"}
+          </button>
+        </header>
+      ) : (
+        // 作戦タブ以外は1行の細い帯（タイトル・あと○日・画面の明るさ）
+        <header className="top-slim">
+          <span className="ts-title">
+            ぞうたん <strong>Disney Tour</strong>
+          </span>
           <Countdown />
-          <p className="sub">{PERSON_LABEL[me]}として使用中</p>
-        </div>
-        <button className="link" onClick={onSwitch}>
-          {switchLabel}
-        </button>
-        <button className="theme-toggle" onClick={() => setTheme(nextTheme(theme))} aria-label={`画面の明るさ: ${THEME_LABEL[theme]}（押すと切り替え）`}>
-          {THEME_LABEL[theme]}
-        </button>
-        {!photo && <Skyline />}
-        {!compact && <BannerButton hasPhoto={photo !== null} onSave={(d) => store.saveBanner(d).catch(report)} />}
-        <button className="compact-toggle" onClick={() => setCompact(!compact)} aria-pressed={compact}>
-          {compact ? "▼ 写真を大きく" : "▲ 小さく"}
-        </button>
-      </header>
-      <TripBox />
+          <button className="theme-toggle" onClick={() => setTheme(nextTheme(theme))} aria-label={`画面の明るさ: ${THEME_LABEL[theme]}（押すと切り替え）`}>
+            {THEME_LABEL[theme]}
+          </button>
+        </header>
+      )}
       {banner && <p className="banner demo">{banner}</p>}
       {error && (
         <p className="banner warn" onClick={() => setError(null)}>
@@ -288,6 +328,15 @@ function Main({ me, store, banner, onSwitch, switchLabel }: { me: PersonId; stor
         </p>
       )}
       <main className="content">
+        {isDecide(tab) && (
+          <nav className="decide-tabs" role="tablist" aria-label="決める">
+            {DECIDE_TABS.map((d) => (
+              <button key={d.id} role="tab" aria-selected={tab === d.id} className={tab === d.id ? "dt on" : "dt"} onClick={() => switchTab(d.id)}>
+                {d.label}
+              </button>
+            ))}
+          </nav>
+        )}
         {tab === "zukan" && (
           <Encyclopedia
             myVotes={votes[me]}
@@ -353,8 +402,8 @@ function Main({ me, store, banner, onSwitch, switchLabel }: { me: PersonId; stor
       </main>
       <ScrollTopButton />
       <nav className="tabs">
-        {TABS.map((t) => (
-          <button key={t.id} className={tab === t.id ? "tab on" : "tab"} onClick={() => switchTab(t.id)} aria-current={tab === t.id ? "page" : undefined}>
+        {NAV.map((t) => (
+          <button key={t.id} className={navOf(tab) === t.id ? "tab on" : "tab"} onClick={() => switchNav(t.id)} aria-current={navOf(tab) === t.id ? "page" : undefined}>
             <span className="tab-icon" aria-hidden="true">
               {t.icon}
             </span>
