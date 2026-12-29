@@ -44,7 +44,7 @@ export function PopularRanking({ park, plan, onPick }: { park: ParkId | "ALL"; p
         ))}
       </ol>
       <small className="note">
-        順位の決め方: ①ディズニー公式の時短パスの区分（人気が高いものほど Single Pass専用・Multi Pass人気グループになる）→ ②口コミの件数（乗る人の多さ）→ ③口コミの★。口コミは TripAdvisor（{REVIEWS_AS_OF}集計）。実際の待ち時間のデータではありません。
+        順位の決め方: ①ディズニー公式の時短パスの区分（人気が高いものほど Single Pass専用・Multi Pass ティア1（人気グループ）になる）→ ②口コミの件数（乗る人の多さ）→ ③口コミの★。口コミは TripAdvisor（{REVIEWS_AS_OF}集計）。実際の待ち時間のデータではありません。
       </small>
     </details>
   );

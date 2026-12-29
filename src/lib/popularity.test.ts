@@ -34,3 +34,17 @@ describe("乗り物ごとのランキング情報", () => {
     expect(rideRanks(show, RIDES).park).toBeNull();
   });
 });
+
+describe("時短パスの区分の表示（ティア）", () => {
+  it("Single Pass専用・Multi Pass ティア1／ティア2・アニマルキングダムはティアなし", async () => {
+    const { llLabel, llMark } = await import("./lightningLane");
+    const r = (id: string) => RIDES.find((x) => x.id === id)!;
+    expect(llLabel(r("tron"))).toBe("Single Pass専用");
+    expect(llMark(r("tron"))).toBe("SP");
+    expect(llLabel(r("slinky-dog"))).toBe("Multi Pass ティア1");
+    expect(llMark(r("slinky-dog"))).toBe("MP T1");
+    expect(llLabel(r("tower-of-terror"))).toBe("Multi Pass ティア2");
+    expect(llLabel(r("kilimanjaro"))).toBe("Multi Pass（ティアなし）");
+    expect(llMark(r("kilimanjaro"))).toBe("MP");
+  });
+});

@@ -1,6 +1,6 @@
 import { parkName } from "../data/parks";
 import { RIDES } from "../data/rides";
-import { LL_SHORT, llKind } from "../lib/lightningLane";
+import { llLabel } from "../lib/lightningLane";
 import { rideRanks } from "../lib/popularity";
 import type { Ride } from "../types";
 
@@ -18,7 +18,7 @@ export function MiniCard({ ride, vote, inPlan, onOpen }: { ride: Ride; vote: str
         <span className="mc-name">{ride.nameJa}</span>
         <span className="mc-sub">
           {ride.dining && !ride.dining.inPark ? "ホテル・ディズニースプリングス" : parkName(ride.park)}
-          {ride.kind === "ride" && ` ・ ${LL_SHORT[llKind(ride)]}`}
+          {ride.kind !== "dining" && ride.kind !== "greet" && ride.kind !== "walk" && ` ・ ${llLabel(ride)}`}
           {rk.park && ` ・ 🏆${rk.park.rank}位`}
           {rk.top10 !== null && ` ・ 後悔TOP${rk.top10}`}
         </span>

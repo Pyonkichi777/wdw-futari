@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, useCallback } from "react";
-import { LL_LONG, LL_SHORT, LL_VERIFIED_AT, llKind, type LlKind } from "../lib/lightningLane";
+import { LL_LONG, LL_SHORT, LL_VERIFIED_AT, llKind, llLabel, llMark, type LlKind } from "../lib/lightningLane";
 import { llStatus } from "../lib/llLive";
 import { LlStatusNote } from "./LlStatusNote";
 import { TripBox } from "./TripBox";
@@ -1644,7 +1644,7 @@ function ItemRow({
       {item?.pinned && <span className="plan-pin" title="午前／午後を手で決めたもの（自動の「近い順」でも入れ替えない）">📌</span>}
       <span className="plan-item-name">{ride.nameJa}</span>
       {item && <span className={`plan-method m-${item.method}`}>{METHOD_LABEL[item.method]}</span>}
-      {ride.kind === "ride" && <span className={`ll ll-${llKind(ride)}`}>{LL_SHORT[llKind(ride)]}</span>}
+      {ride.lightningLane !== "none" && <span className={`ll ll-${llKind(ride)}`}>{llLabel(ride)}</span>}
       {minutes !== undefined && <span className="plan-min">⏱ {hoursText(minutes)}</span>}
       {reserved !== undefined && <span className={reserved ? "rsv done" : "rsv todo"}>{reserved ? "✓ 予約済み" : "要予約・未"}</span>}
       {votes && <span className="plan-votes">{votes}</span>}
@@ -1735,6 +1735,11 @@ function ItemLine({
         <span className="pl-name">
           {item.pinned && "📌 "}
           {ride.nameJa}
+          {llMark(ride) && (
+            <small className={`pl-ll ll-${llKind(ride)}`} title={llLabel(ride)}>
+              {llMark(ride)}
+            </small>
+          )}
         </span>
         <span className="pl-tags">
           <span className={`pl-method m-${item.method}`}>{item.when ? `${item.method === "singleRider" ? "1人乗り列・" : ""}${WHEN_LABEL[item.when]}` : METHOD_SHORT[item.method]}</span>
@@ -1879,8 +1884,11 @@ function ItemSheet({
         <ul className="sheet-tags">
           <li className={`plan-method m-${item.method}`}>{METHOD_LABEL[item.method]}</li>
           {item.when && <li className="plan-when">{item.when === "open" ? "⏰ 開園直後に並ぶ（いちばん空く時間）" : "🌙 夜に並ぶ（夜のショーの前。昼より空く）"}</li>}
-          {ride.kind === "ride" && (
-            <li className={`ll ll-${llKind(ride)}`}>{!multiPass && ride.lightningLane === "multi" ? "並ぶ（この日は Multi Pass を使わない）" : LL_SHORT[llKind(ride)]}</li>
+          {ride.lightningLane !== "none" && (
+            <li className={`ll ll-${llKind(ride)}`}>
+              {llLabel(ride)}
+              {!multiPass && ride.lightningLane === "multi" && "（この日は Multi Pass を使わないので並ぶ）"}
+            </li>
           )}
           <li>⏱ {hoursText(minutes)}</li>
           {(() => {
@@ -2237,7 +2245,7 @@ function LightningLaneSheet({ plan }: { plan: Plan }) {
           </li>
         ))}
       </ol>
-      <p className="note">★＝人気グループ（事前予約は1日1本まで）</p>
+      <p className="note">★＝ティア1（人気グループ。事前予約は1日1本まで）</p>
     </details>
   );
 }
@@ -2263,7 +2271,7 @@ function LightningLaneGuide() {
             if (list.length === 0) return null;
             return (
               <p key={k}>
-                <span className={`ll ll-${k}`}>{LL_SHORT[k]}</span> {list.map((r) => r.nameJa).join("、")}
+                <span className={`ll ll-${k}`}>{k === "multi" && p.id === "AK" ? "Multi Pass（ティアなし）" : LL_SHORT[k]}</span> {list.map((r) => r.nameJa).join("、")}
               </p>
             );
           })}

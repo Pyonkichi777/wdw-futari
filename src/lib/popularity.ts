@@ -19,8 +19,8 @@ export interface PopularEntry {
 
 const tierOf = (r: Ride): { score: number; label: string } => {
   if (r.lightningLane === "single") return { score: 3, label: "Single Pass専用" };
-  if (r.lightningLane === "multi" && r.multiPassTier === 1) return { score: 2, label: "Multi Pass人気グループ" };
-  if (r.lightningLane === "multi") return { score: 1, label: "Multi Pass" };
+  if (r.lightningLane === "multi" && r.multiPassTier === 1 && r.park !== "AK") return { score: 2, label: "Multi Pass ティア1" };
+  if (r.lightningLane === "multi") return { score: 1, label: r.park === "AK" ? "Multi Pass（ティアなし）" : "Multi Pass ティア2" };
   return { score: 0, label: "時短パスなし" };
 };
 

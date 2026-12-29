@@ -17,7 +17,7 @@ export function LlStatusNote() {
           {llStatus.changes.map((c) => (
             <li key={c.ride.id}>
               🔄 {c.ride.nameJa}: {LL_NAME[c.from.ll]}
-              {c.from.tier === 1 ? "（人気グループ）" : ""} → <strong>{LL_NAME[c.to.ll]}{c.to.tier === 1 ? "（人気グループ）" : ""}</strong>（公式に合わせました）
+              {c.from.ll === "multi" ? (c.from.tier === 1 ? " ティア1" : " ティア2") : ""} → <strong>{LL_NAME[c.to.ll]}{c.to.ll === "multi" ? (c.to.tier === 1 ? " ティア1" : " ティア2") : ""}</strong>（公式に合わせました）
             </li>
           ))}
         </ul>

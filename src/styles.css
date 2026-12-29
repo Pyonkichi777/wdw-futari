@@ -4850,3 +4850,18 @@ details#plan-check > summary {
   font-size: 0.82rem;
   background: rgba(229, 72, 94, 0.14);
 }
+/* 予定の名前の横の時短パスの印（SP・MP T1・MP T2） */
+.pl-name .pl-ll {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  vertical-align: middle;
+  border: 1px solid currentColor;
+  opacity: 0.85;
+  white-space: nowrap;
+}
+.pl-ll.ll-singleOnly { color: #e5485e; }
+.pl-ll.ll-multiTier1 { color: #d79a00; }
+.pl-ll.ll-multi { color: #4a8fe0; }

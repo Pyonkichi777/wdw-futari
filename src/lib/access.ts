@@ -60,8 +60,8 @@ export function accessLines(ride: Ride): AccessLine[] {
     case "multi":
       lines.push(
         ride.multiPassTier === 1
-          ? { label: "時短パス", value: "Multi Passで乗れる（人気グループ：事前予約の3本のうち、このグループからは1日1つまで）", strong: true }
-          : { label: "時短パス", value: "Multi Passで乗れる（事前予約の3本に入れられる）" },
+          ? { label: "時短パス", value: "Multi Pass ティア1（人気グループ：事前予約の3本のうち、このグループからは1日1つまで）", strong: true }
+          : { label: "時短パス", value: ride.park === "AK" ? "Multi Passで乗れる（アニマルキングダムはティアの分けなし。事前予約の3本に入れられる）" : "Multi Pass ティア2（事前予約の3本に入れられる）" },
       );
       break;
     case "none":
