@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, useCallback } from "react";
 import { LL_LONG, LL_SHORT, LL_VERIFIED_AT, llKind, type LlKind } from "../lib/lightningLane";
 import { llStatus } from "../lib/llLive";
 import { LlStatusNote } from "./LlStatusNote";
@@ -131,6 +131,8 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
   // 作戦タブの中の切り替え（日程／予約／調整）と、日程で見ている日。端末ごとに覚える
   const [view, setViewState] = useState<PlanView>(readView);
   const [selDate, setSelDateState] = useState<string | null>(() => readStored(DAY_KEY));
+  // 「旅の全体と次にやること」を開いているか（初めは閉じる。開け閉めを覚える）
+  const [overviewOpen, setOverviewOpen] = useState(() => readStored(OVERVIEW_KEY) === "1");
   const setView = (v: PlanView): void => {
     setViewState(v);
     writeStored(VIEW_KEY, v);
@@ -336,8 +338,35 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
 
   return (
     <section className="plan">
-      <ScheduleHero days={plan.days} today={today} onJump={openDay} />
-      <NextCard action={nextAction(new Date(), plan, checks, rideById, hours)} onRsv={() => setView("rsv")} onDay={openDay} />
+      {(() => {
+        const action = nextAction(new Date(), plan, checks, rideById, hours);
+        // 旅行中（パークの日・移動の日）は「次はこれ」をいつも見せる。出発前の「次にやること」は全体スケジュールと一緒にたたむ
+        const live = action !== null && action.kind !== "booking" && action.kind !== "ready";
+        const peek = action?.kind === "booking" ? `👉 ${action.title}` : action?.kind === "ready" ? "✅ 予約・購入はすべて済み" : "";
+        return (
+          <>
+            {live && <NextCard action={action} onRsv={() => setView("rsv")} onDay={openDay} />}
+            <details
+              className="trip-overview"
+              open={overviewOpen}
+              onToggle={(e) => {
+                const o = (e.currentTarget as HTMLDetailsElement).open;
+                if (o !== overviewOpen) {
+                  setOverviewOpen(o);
+                  writeStored(OVERVIEW_KEY, o ? "1" : "0");
+                }
+              }}
+            >
+              <summary>
+                <strong>🗓 旅の全体と次にやること</strong>
+                {!overviewOpen && peek && <small>{peek}</small>}
+              </summary>
+              <ScheduleHero days={plan.days} today={today} onJump={openDay} />
+              {!live && <NextCard action={action} onRsv={() => setView("rsv")} onDay={openDay} />}
+            </details>
+          </>
+        );
+      })()}
       <div className="plan-title-row">
         <h2>作戦</h2>
         <span className={pending ? "sync-dot pending" : "sync-dot ok"} title={pending ? "送信待ち（電波が戻ると自動で相手に届きます）" : "2人で同期済み"}>
@@ -350,6 +379,7 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
         )}
       </div>
 
+      <div className="plan-sticky">
       <nav className="plan-views" id="plan-views" role="tablist" aria-label="作戦の切り替え">
         {(
           [
@@ -366,7 +396,6 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
       </nav>
 
       {view === "days" && (
-        <>
           <nav className="day-tabs" aria-label="日を選ぶ">
             {plan.days.map((d) => (
               <button
@@ -381,6 +410,11 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
               </button>
             ))}
           </nav>
+      )}
+      </div>
+
+      {view === "days" && (
+        <>
 
           {/* 今いるパークは、オーランドにいる間だけ使う */}
           {today >= TRIP.checkIn && today <= TRIP.lodgeCheckOut && <WhereNow plan={plan} onHere={setHere} />}
@@ -874,6 +908,7 @@ function WarningList({ warnings, onFix, bare = false }: { warnings: readonly Pla
 type PlanView = "days" | "rsv" | "tune";
 const VIEW_KEY = "wdw-futari:plan-view";
 const DAY_KEY = "wdw-futari:plan-day";
+const OVERVIEW_KEY = "wdw-futari:plan-overview";
 function readStored(key: string): string | null {
   try {
     return localStorage.getItem(key);
@@ -968,6 +1003,9 @@ function DayCard({
   const isReserve = day.date === TRIP.parkDays[TRIP.parkDays.length - 1];
   // 並べ替え: つまみを押したまま上下に動かすと、その場で並びと時刻が変わる（離すと確定）
   const [sorting, setSorting] = useState(false);
+  // 「⚙ この日の設定」の板（パーク・休憩・組み直す・保存）
+  const [setup, setSetup] = useState(false);
+  const closeSetup = useCallback(() => setSetup(false), []);
   const [drag, setDrag] = useState<{ id: string; to: number } | null>(null);
   const dragRef = useRef<{ id: string; to: number } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -1027,60 +1065,101 @@ function DayCard({
           {needsMultiPass(day) && <span className="plan-tag mp">Multi Pass</span>}
         </h3>
         <CrowdBadge park={day.morningPark} date={day.date} crowd={crowd} />
-        <div className="plan-parks">
-          <label>
-            朝
-            <select value={day.morningPark} onChange={(e) => onParks({ morningPark: e.target.value as ParkId, eveningPark: day.eveningPark })}>
-              {PARKS.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.nameJa}
-                </option>
-              ))}
-            </select>
-          </label>
-          <span>→</span>
-          <label>
-            夕方から
-            <select value={day.eveningPark} onChange={(e) => onParks({ morningPark: day.morningPark, eveningPark: e.target.value as ParkId })}>
-              {PARKS.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.nameJa}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <RestPicker day={day} onChange={onRest} />
-        {day.items.length > 1 && (
-          <div className="sort-bar">
-            <button className="mini" onClick={onRebuildDay}>
-              🔄 この日を組み直す
-            </button>
-            <button className="mini" onClick={onSaveDay}>
-              💾 この日を保存
-            </button>
+        <p className="day-summary">
+          📍 {parkName(day.morningPark)}
+          {day.eveningPark !== day.morningPark && ` → 夕方から ${parkName(day.eveningPark)}`}
+          {" ・ "}
+          {restLabel(restOf(day))}
+          {" ・ "}Multi Pass {day.multiPass ? "使う" : "使わない"}
+        </p>
+        <div className="sort-bar">
+          <button className="mini" onClick={() => setSetup(true)}>
+            ⚙ この日の設定
+            {daySaves.length > 0 && <span className="pv-badge">保存{daySaves.length}</span>}
+          </button>
+          {day.items.length > 1 && (
             <button className={sorting ? "mini on" : "mini"} onClick={() => setSorting(!sorting)} aria-pressed={sorting}>
               {sorting ? "✓ 並べ替えを終える" : "↕ 並べ替え"}
             </button>
-            {day.manualOrder && (
-              <button className="mini" onClick={onAutoOrder}>
-                自動の並び（近い順）に戻す
+          )}
+          {day.manualOrder && (
+            <button className="mini" onClick={onAutoOrder}>
+              自動の並び（近い順）に戻す
+            </button>
+          )}
+          {sorting && <small>≡ を押したまま上下に動かすと、時刻もその場で変わります（▲▼でも動かせます）</small>}
+        </div>
+        {setup && (
+          <BottomSheet title={`${dayLabel(day.date)}の設定`} onClose={closeSetup}>
+            <p className="sheet-sub">パーク</p>
+            <div className="plan-parks">
+              <label>
+                朝
+                <select value={day.morningPark} onChange={(e) => onParks({ morningPark: e.target.value as ParkId, eveningPark: day.eveningPark })}>
+                  {PARKS.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.nameJa}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <span>→</span>
+              <label>
+                夕方から
+                <select value={day.eveningPark} onChange={(e) => onParks({ morningPark: day.morningPark, eveningPark: e.target.value as ParkId })}>
+                  {PARKS.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.nameJa}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <RestPicker day={day} onChange={onRest} />
+            <p className="sheet-sub">組み直す・保存する</p>
+            <div className="sort-bar">
+              {day.items.length > 1 && (
+                <button
+                  className="mini"
+                  onClick={() => {
+                    setSetup(false);
+                    onRebuildDay();
+                  }}
+                >
+                  🔄 この日を組み直す
+                </button>
+              )}
+              <button className="mini" onClick={onSaveDay}>
+                💾 この日を保存
               </button>
+            </div>
+            {daySaves.length + otherSaves.length > 0 ? (
+              <details className="day-saves" open>
+                <summary>
+                  📂 保存した日の作戦 {parkName(day.morningPark)} {daySaves.length}件{otherSaves.length > 0 ? `・ほかのパーク ${otherSaves.length}件` : ""}
+                </summary>
+                <ul>
+                  {[...daySaves, ...otherSaves].map((ds) => (
+                    <DaySaveRow
+                      key={ds.id}
+                      save={ds}
+                      days={days}
+                      hours={hours}
+                      defaultDate={ds.park === day.morningPark ? day.date : (days.find((d) => d.morningPark === ds.park)?.date ?? day.date)}
+                      canDelete={ds.by === me || ds.auto === true}
+                      onRestore={(date) => {
+                        setSetup(false);
+                        onRestoreDay(ds, date);
+                      }}
+                      onDelete={() => onDeleteDaySave(ds.id)}
+                    />
+                  ))}
+                </ul>
+              </details>
+            ) : (
+              <small className="note">「💾 この日を保存」で保存した作戦は、ここに出ます。別の日にも戻せます。</small>
             )}
-            {sorting && <small>≡ を押したまま上下に動かすと、時刻もその場で変わります（▲▼でも動かせます）</small>}
-          </div>
-        )}
-        {daySaves.length + otherSaves.length > 0 && (
-          <details className="day-saves">
-            <summary>
-              📂 保存した日の作戦 {parkName(day.morningPark)} {daySaves.length}件{otherSaves.length > 0 ? `・ほかのパーク ${otherSaves.length}件` : ""}
-            </summary>
-            <ul>
-              {[...daySaves, ...otherSaves].map((ds) => (
-                <DaySaveRow key={ds.id} save={ds} days={days} hours={hours} defaultDate={ds.park === day.morningPark ? day.date : (days.find((d) => d.morningPark === ds.park)?.date ?? day.date)} canDelete={ds.by === me || ds.auto === true} onRestore={(date) => onRestoreDay(ds, date)} onDelete={() => onDeleteDaySave(ds.id)} />
-              ))}
-            </ul>
-          </details>
+          </BottomSheet>
         )}
       </div>
       <div ref={listRef}>
@@ -1192,6 +1271,38 @@ function DayCard({
       )}
       <DayMap day={day} rankOf={rankOf} />
       {day.items.length === 0 && <p className="empty">{isReserve ? "予備日です。取りこぼした乗り物の回収や、もう一度乗りたいものに使います。" : "まだ何も入っていません。"}</p>}
+    </div>
+  );
+}
+
+/** 下から出る板（予定の板と同じ見た目）。Esc・外側を押すと閉じる */
+function BottomSheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    closeRef.current?.focus();
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [onClose]);
+  return (
+    <div className="sheet-backdrop" onClick={onClose}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-grip" aria-hidden="true" />
+        <header className="sheet-head">
+          <h4>{title}</h4>
+          <button ref={closeRef} className="sheet-close" onClick={onClose} aria-label="閉じる">
+            ✕
+          </button>
+        </header>
+        {children}
+      </div>
     </div>
   );
 }
