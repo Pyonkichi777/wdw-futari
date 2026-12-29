@@ -4921,3 +4921,29 @@ details#plan-check > summary {
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .sheet-tags .ee.ok { background: #4a3a10; color: #ffd98a; }
 }
+/* 予定のメモ */
+.sheet-memo {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.sheet-memo textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 400;
+  font-size: 0.95rem;
+  resize: vertical;
+}
+.pl-time .pl-memo {
+  margin-top: 2px;
+  color: #ffd27a;
+  font-size: 0.6rem;
+}

@@ -29,6 +29,8 @@ import {
   SHOP_OPTIONS,
   setBuffer,
   setItemAt,
+  setItemMemo,
+  keepMemos,
   setBufferAll,
   BUFFER_OPTIONS,
   DEFAULT_BUFFER,
@@ -186,7 +188,7 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
       ...(base.skipSingle ? { skipSingle: base.skipSingle } : {}),
     });
     // 図鑑から手で入れたものは、組み直しても同じ日・時間・乗り方に戻す
-    const kept = keepForced(cur, { ...p, days: p.days.map(routeDay) });
+    const kept = keepMemos(cur, keepForced(cur, { ...p, days: p.days.map(routeDay) }));
     return {
       ...kept,
       days: kept.days.map(routeDay),
@@ -475,6 +477,7 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
             onShop={(id, m) => save((p) => setShop(p, sel.date, id, m))}
             onBuffer={(id, m) => save((p) => setBuffer(p, sel.date, id, m))}
             onAt={(id, at) => save((p) => setItemAt(p, sel.date, id, at))}
+            onMemo={(id, m) => save((p) => setItemMemo(p, sel.date, id, m))}
             editing={editing}
             here={sel.date === today ? here : null}
             onEdit={setEditing}
@@ -963,6 +966,7 @@ function DayCard({
   onShop,
   onBuffer,
   onAt,
+  onMemo,
   editing,
   here,
   onEdit,
@@ -998,6 +1002,7 @@ function DayCard({
   onShop: (id: string, minutes: number) => void;
   onBuffer: (id: string, minutes: number) => void;
   onAt: (id: string, at: string | null) => void;
+  onMemo: (id: string, memo: string) => void;
   editing: string | null;
   here: ParkId | "HOTEL" | null;
   onEdit: (id: string | null) => void;
@@ -1237,6 +1242,7 @@ function DayCard({
                 reserved={it.method === "meal" && r.dining && r.dining.booking !== "none" ? checks[`dine:${day.date}:${r.id}`] !== undefined : undefined}
                 onClose={() => onEdit(null)}
                 onBuffer={(m) => onBuffer(r.id, m)}
+                onMemo={(m) => onMemo(r.id, m)}
                 multiPass={day.multiPass === true}
                 onAt={(at) => {
                   // 上演時刻が決まっているショーを手で動かすときは確かめる
@@ -1305,6 +1311,27 @@ function DayCard({
       <DayMap day={day} rankOf={rankOf} />
       {day.items.length === 0 && <p className="empty">{isReserve ? "予備日です。取りこぼした乗り物の回収や、もう一度乗りたいものに使います。" : "まだ何も入っていません。"}</p>}
     </div>
+  );
+}
+
+/** 予定のメモ（自由記載）。打ち終わって離れたときに保存する */
+function MemoBox({ value, onSave }: { value: string; onSave: (v: string) => void }) {
+  const [text, setText] = useState(value);
+  useEffect(() => setText(value), [value]);
+  return (
+    <label className="sheet-memo">
+      📝 メモ（2人で共有。予定と一緒に別の日へも動きます）
+      <textarea
+        value={text}
+        maxLength={1000}
+        rows={text.split("\n").length > 2 ? 4 : 2}
+        placeholder="例: ファストパスの列は左側／写真スポットはここ／妻が乗りたいと言っていた など"
+        onChange={(e) => setText(e.target.value)}
+        onBlur={() => {
+          if (text !== value) onSave(text);
+        }}
+      />
+    </label>
   );
 }
 
@@ -1733,6 +1760,11 @@ function ItemLine({
         {hint?.fixed && <small>取れた予約</small>}
         {hint?.manual && <small>✋ 決めた時刻</small>}
         {hint?.showFixed && <small>🔒 上演時刻</small>}
+        {item.memo && (
+          <small className="pl-memo" title={item.memo}>
+            📝メモ
+          </small>
+        )}
         {/* 時短パスの印は時刻の下に（名前の行を増やさない） */}
         {llMark(ride) && (
           <small className={`pl-ll ll-${llKind(ride)}`} title={llLabel(ride)}>
@@ -1803,6 +1835,7 @@ function ItemSheet({
   onClose,
   onBuffer,
   onAt,
+  onMemo,
   onShop,
   onZukan,
   restAfter,
@@ -1823,6 +1856,8 @@ function ItemSheet({
   onBuffer: (minutes: number) => void;
   /** 始める時刻を手で決める（null で自動に戻す） */
   onAt: (at: string | null) => void;
+  /** メモを書く（空なら消す） */
+  onMemo: (memo: string) => void;
   onShop: (minutes: number) => void;
   onZukan: () => void;
   /** この予定の後に昼の休憩を入れる（最後の予定では null）。on = 今この予定の後に休む設定 */
@@ -1866,6 +1901,7 @@ function ItemSheet({
             {hint.late && <strong>（{hint.manual ? "決めた時刻" : hint.showFixed ? "上演時刻" : "取れた予約の時刻"}に、前の予定から間に合わない。{clock(hint.arrive)}着）</strong>}
           </p>
         )}
+        <MemoBox value={item.memo ?? ""} onSave={onMemo} />
         <div className="sheet-at">
           <label>
             🕐 始める時刻を決める

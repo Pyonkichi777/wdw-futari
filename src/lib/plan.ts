@@ -27,6 +27,8 @@ export interface PlanItem {
   startAt?: string;
   /** 並ぶ時間帯（Multi Pass を使わない日の人気の乗り物）: open = 開園直後（午前のいちばん初め）、night = 夜（夕食の後・夜のショーの前） */
   when?: StandbyWhen;
+  /** 2人の自由記載のメモ（その予定に付く。並べ替え・別の日への移動・1日の保存と復元・作戦の保存でも一緒に動く） */
+  memo?: string;
 }
 
 export type StandbyWhen = "open" | "night";
@@ -453,6 +455,47 @@ export function addForced(plan: Plan, rideId: string, to: { date: string; slot: 
 }
 
 /** 作戦を組み直した後に、前の作戦で手で入れたもの（forced）を同じ日・時間・乗り方に戻す（組み直しで消さない） */
+/** メモの長さの上限（文字） */
+export const MEMO_MAX = 1000;
+
+/** その日のその予定のメモを書く（空なら消す） */
+export const setItemMemo = (plan: Plan, date: string, rideId: string, memo: string): Plan => ({
+  ...plan,
+  days: plan.days.map((d) =>
+    d.date !== date
+      ? d
+      : {
+          ...d,
+          items: d.items.map((i) => {
+            if (i.rideId !== rideId) return i;
+            const { memo: _old, ...rest } = i;
+            const text = memo.trim() === "" ? "" : memo.slice(0, MEMO_MAX);
+            return text ? { ...rest, memo: text } : rest;
+          }),
+        },
+  ),
+});
+
+/**
+ * 作戦全体を組み直した後に、前の作戦のメモを同じ予定に戻す（日が変わっていても、その予定に付けて動かす）。
+ * 組み直しで入らなくなった予定のメモは「外したもの」に残す
+ */
+export function keepMemos(prev: Plan, next: Plan): Plan {
+  const memos = new Map(prev.days.flatMap((d) => d.items.flatMap((i) => (i.memo ? [[i.rideId, i.memo] as const] : []))));
+  if (memos.size === 0) return next;
+  const placed = new Set<string>();
+  const days = next.days.map((d) => ({
+    ...d,
+    items: d.items.map((i) => {
+      const m = memos.get(i.rideId);
+      if (!m || placed.has(i.rideId)) return i;
+      placed.add(i.rideId);
+      return { ...i, memo: m };
+    }),
+  }));
+  return { ...next, days };
+}
+
 export function keepForced(prev: Plan, next: Plan): Plan {
   let out = next;
   for (const d of prev.days) {
@@ -703,7 +746,7 @@ export function restoreItem(plan: Plan, rideId: string, parkOf?: (id: string) =>
   const target = (original && fits(original) ? original : plan.days.find(fits)) ?? original ?? plan.days[0];
   const rest = (plan.excluded ?? []).filter((e) => e.rideId !== rideId);
   if (!target) return withExcluded(plan, rest);
-  const item: PlanItem = { rideId, slot: target.date === ex.date || ex.method === "meal" || ex.method === "show" ? ex.slot : "am", method: ex.method, ...(ex.suggested ? { suggested: true } : {}) };
+  const item: PlanItem = { rideId, slot: target.date === ex.date || ex.method === "meal" || ex.method === "show" ? ex.slot : "am", method: ex.method, ...(ex.suggested ? { suggested: true } : {}), ...(ex.memo ? { memo: ex.memo } : {}) };
   return {
     ...withExcluded(plan, rest),
     days: plan.days.map((d) => (d.date === target.date ? { ...d, items: sortItems([...d.items.filter((i) => i.rideId !== rideId), item]) } : d)),
@@ -749,6 +792,7 @@ export function parsePlan(data: unknown): Plan {
                   ...(it.forced === true ? { forced: true as const } : {}),
                   ...(isHm(it.startAt) ? { startAt: it.startAt } : {}),
                   ...(it.when === "open" || it.when === "night" ? { when: it.when } : {}),
+                  ...(typeof it.memo === "string" && it.memo.trim() !== "" ? { memo: it.memo.slice(0, MEMO_MAX) } : {}),
                 },
               ];
             })
@@ -780,6 +824,7 @@ export function parsePlan(data: unknown): Plan {
             by: e.by === "toshi" || e.by === "tsuma" ? e.by : null,
             at: typeof e.at === "number" ? e.at : 0,
             ...(e.suggested === true ? { suggested: true } : {}),
+            ...(typeof e.memo === "string" && e.memo.trim() !== "" ? { memo: e.memo.slice(0, MEMO_MAX) } : {}),
           },
         ];
       })

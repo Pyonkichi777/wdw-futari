@@ -42,6 +42,7 @@ export function planToText(plan: Plan, checks: Checks, rideById: (id: string) =>
       }
       const r = rideById(i.rideId);
       lines.push(`  ${t.hints.get(i.rideId)?.text ?? ""}　${r?.nameJa ?? i.rideId}（${METHOD_LABEL[i.method]}）${i.shop ? `＋お土産${i.shop}分` : ""}${i.buffer ? `＋余裕${i.buffer}分` : ""}`);
+      if (i.memo) for (const ln of i.memo.split("\n")) lines.push(`　　📝 ${ln}`);
     }
   }
   const tasks = reservationTasks(plan, rideById).filter((x) => x.kind !== "singleOptional");
