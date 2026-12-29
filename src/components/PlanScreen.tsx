@@ -1323,6 +1323,8 @@ function ItemRow({
 function confirmMoveShow(rideId: string): boolean {
   const r = rideById(rideId);
   if (!r || !(r.showOnce || r.showTimes)) return true;
+  // 1日に何回もあるショー（4回以上）は、動かしても間に合う回を選び直すだけなので確かめない
+  if (!r.showOnce && (r.showTimes?.length ?? 0) >= 4) return true;
   const when = r.showOnce ? `${r.showAt ?? "決まった時刻"}に1日1回だけ` : `1日${r.showTimes?.length ?? 0}回（${(r.showTimes ?? []).join("・")}）`;
   return window.confirm(
     `⚠️「${r.nameJa}」は${when}上演するので、時刻は動かせません。\n並びや日を変えても上演時刻はそのままで、前後の予定の時刻だけが変わります（間に合わなければ🔴で知らせます）。\nそれでも動かしますか？`,

@@ -195,6 +195,20 @@ describe("夜のショーの上演時刻（2026年の上演時刻をもとにし
   });
 });
 
+describe("1日に何回もあるショー", () => {
+  it("フェスティバル・オブ・ザ・ライオン・キングは10:00〜16:00の1時間おき。間に合う回を選び、最後の回に間に合わなければ🔴", () => {
+    const d = (startAt: string): DayPlan => ({ date: "2027-05-04", morningPark: "AK", eveningPark: "AK", rest: { mode: "none" }, items: [{ rideId: "flight-of-passage", slot: "early", method: "early" }, { rideId: "kilimanjaro", slot: "am", method: "standby", startAt }, { rideId: "lion-king", slot: "pm", method: "show" }] });
+    const ok = dayTimes(d("11:00"), rideById).hints.get("lion-king")!;
+    expect(ok.showFixed).toBe(true);
+    expect(ok.at % 60).toBe(0);
+    expect(ok.at).toBeGreaterThanOrEqual(12 * 60);
+    expect(ok.late).toBeUndefined();
+    const late = dayTimes(d("16:00"), rideById).hints.get("lion-king")!;
+    expect(late.at).toBe(16 * 60);
+    expect(late.late).toBe(true);
+  });
+});
+
 describe("昼のパレード", () => {
   it("フェスティバル・オブ・ファンタジーは1日1回 15:00 に固定（前の予定の直後に置かない）", () => {
     const d: DayPlan = { date: "2027-05-02", morningPark: "MK", eveningPark: "MK", rest: { mode: "none" }, items: [{ rideId: "seven-dwarfs", slot: "early", method: "early" }, { rideId: "festival-of-fantasy", slot: "pm", method: "show" }] };
