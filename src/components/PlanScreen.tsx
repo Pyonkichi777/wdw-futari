@@ -27,6 +27,9 @@ import {
   keepForced,
   setDayRest,
   restByDate,
+  multiPassByDate,
+  setDayMultiPass,
+  setAllMultiPass,
   reorderDay,
   reorderItem,
   autoOrder,
@@ -93,14 +96,15 @@ const parkDayLabels = ITINERARY.filter((d) => d.park).map((d) => d.date);
 const dayLabel = (iso: string): string => parkDayLabels[TRIP.parkDays.indexOf(iso as (typeof TRIP.parkDays)[number])] ?? iso;
 
 /** その項目で選べる乗り方 */
-export function methodsFor(r: Ride): Method[] {
+export function methodsFor(r: Ride, multiPass = true): Method[] {
   if (r.kind === "dining") return ["meal"];
   if (r.kind === "show" || r.kind === "parade" || r.kind === "night") return ["show"];
   if (r.kind !== "ride") return ["standby"];
   const out: Method[] = [];
   if (r.earlyEntry) out.push("early");
   if (r.lightningLane === "single") out.push("single");
-  if (r.lightningLane === "multi") out.push("multi", "multiExtra");
+  // Multi Pass を使わない日は選べない
+  if (r.lightningLane === "multi" && multiPass) out.push("multi", "multiExtra");
   if (r.singleRider) out.push("singleRider");
   out.push("standby");
   return out;
@@ -156,6 +160,7 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
       ...(base.excluded ? { excluded: base.excluded } : {}),
       ...(base.fixedParks ? { fixedParks: base.fixedParks } : {}),
       rest: restByDate(base),
+      multiPass: multiPassByDate(base),
     });
     // 図鑑から手で入れたものは、組み直しても同じ日・時間・乗り方に戻す
     const kept = keepForced(cur, { ...p, days: p.days.map(routeDay) });
@@ -538,6 +543,15 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
           />
 
           <PlanTextPanel plan={plan} checks={checks} hours={hours} />
+
+          <PassPanel
+            plan={plan}
+            onDay={(date, on) => save((p) => setDayMultiPass(p, date, on, rideById))}
+            onAll={(on) => {
+              if (window.confirm(on ? "すべての日で Multi Pass を使うようにします。並ぶ予定の一部が Multi Pass に替わります。よろしいですか？" : "すべての日で Multi Pass を使わないようにします。Multi Pass の予定は、1人乗り専用の列か並ぶに替わります。よろしいですか？"))
+                save((p) => setAllMultiPass(p, on, rideById));
+            }}
+          />
 
           <div className="plan-day buffer-all">
             <label>
@@ -994,6 +1008,7 @@ function DayCard({
                 reserved={it.method === "meal" && r.dining && r.dining.booking !== "none" ? checks[`dine:${day.date}:${r.id}`] !== undefined : undefined}
                 onClose={() => onEdit(null)}
                 onBuffer={(m) => onBuffer(r.id, m)}
+                multiPass={day.multiPass === true}
                 onAt={(at) => {
                   // 上演時刻が決まっているショーを手で動かすときは確かめる
                   if (at !== null && (r.showOnce || r.showTimes) && !window.confirm(`「${r.nameJa}」は上演時刻が決まっているショーです。上演時刻と違う時刻にすると、見られないかもしれません。${at} にしますか？`)) return;
@@ -1365,6 +1380,7 @@ function ItemSheet({
   onShop,
   onZukan,
   restAfter,
+  multiPass,
   children,
 }: {
   ride: Ride;
@@ -1383,6 +1399,8 @@ function ItemSheet({
   onZukan: () => void;
   /** この予定の後に昼の休憩を入れる（最後の予定では null）。on = 今この予定の後に休む設定 */
   restAfter: { on: boolean; label: string; toggle: () => void } | null;
+  /** その日は Multi Pass を使う */
+  multiPass: boolean;
   children: ReactNode;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -1430,7 +1448,9 @@ function ItemSheet({
         </div>
         <ul className="sheet-tags">
           <li className={`plan-method m-${item.method}`}>{METHOD_LABEL[item.method]}</li>
-          {ride.kind === "ride" && <li className={`ll ll-${llKind(ride)}`}>{LL_SHORT[llKind(ride)]}</li>}
+          {ride.kind === "ride" && (
+            <li className={`ll ll-${llKind(ride)}`}>{!multiPass && ride.lightningLane === "multi" ? "並ぶ（この日は Multi Pass を使わない）" : LL_SHORT[llKind(ride)]}</li>
+          )}
           <li>⏱ {hoursText(minutes)}</li>
           {reserved !== undefined && <li className={reserved ? "rsv done" : "rsv todo"}>{reserved ? "✓ 予約済み" : "要予約・まだ"}</li>}
           {low && <li>💤 2人とも「どちらでも」</li>}
@@ -1492,11 +1512,13 @@ export function ItemEditor({
   /** 手で決めた午前／午後の固定を外す */
   onUnpin?: () => void;
 }) {
-  const methods = methodsFor(ride);
-  const firstMethod: Method = methods[0] ?? "standby";
   const [date, setDate] = useState(current?.date ?? days[0]?.date ?? "");
+  // 選んだ日が Multi Pass を使わない日なら、Multi Pass は選べない
+  const methods = methodsFor(ride, days.find((d) => d.date === date)?.multiPass === true);
+  const fallback: Method = methods.includes("standby") ? "standby" : (methods[0] ?? "standby");
   const [slot, setSlot] = useState<Slot>(current?.slot ?? (ride.kind === "dining" ? "dinner" : "am"));
-  const [method, setMethod] = useState<Method>(current?.method ?? (methods.includes("standby") ? "standby" : firstMethod));
+  const [picked, setMethod] = useState<Method>(current?.method ?? fallback);
+  const method: Method = methods.includes(picked) ? picked : fallback;
   return (
     <div className="plan-editor">
       <label>
@@ -1545,6 +1567,47 @@ export function ItemEditor({
           </button>
         )}
       </div>
+    </div>
+  );
+}
+
+/** 時短パスの方針: 初期値は Multi Pass を使わない（Single Pass と開園前入園・並ぶで回る）。日ごとに「この日は使う」を選べる */
+function PassPanel({ plan, onDay, onAll }: { plan: Plan; onDay: (date: string, on: boolean) => void; onAll: (on: boolean) => void }) {
+  const singles = plan.days.flatMap((d) => d.items.filter((i) => i.method === "single").map((i) => ({ d, r: rideById(i.rideId) })));
+  const mpDays = plan.days.filter((d) => d.multiPass).length;
+  return (
+    <div className="plan-day pass-panel">
+      <h4>🎟 時短パス</h4>
+      <p className="note">
+        Multi Pass は使わず、<strong>Single Pass</strong>（対象の5本だけ）と<strong>朝イチ（開園前入園）</strong>・並ぶで回ります。朝イチで乗るものは Single Pass を買いません。並ぶものは、朝イチか夜に回すと待ちが短く済みます。
+      </p>
+      <p className="pass-sub">Multi Pass を使う日だけ ✓（例外。✓した日は、並ぶ予定の一部を Multi Pass の予約に替えます）</p>
+      <ul className="pass-days">
+        {plan.days.map((d) => (
+          <li key={d.date}>
+            <label>
+              <input type="checkbox" checked={d.multiPass === true} onChange={(e) => onDay(d.date, e.target.checked)} />
+              {dayLabel(d.date)} {parkName(d.morningPark)}
+            </label>
+          </li>
+        ))}
+      </ul>
+      <p className="pass-sum">
+        Single Pass を買う: <strong>{singles.length}本</strong>
+        {singles.length > 0 && `（${singles.map((x) => x.r?.nameJa ?? "").join("・")}）`} × 2人
+        {mpDays > 0 && (
+          <>
+            {" "}
+            ／ Multi Pass: <strong>{mpDays}日</strong> × 2人
+          </>
+        )}
+      </p>
+      <small className="note">値段は日によって変わります（2026年の例: Single Pass 1本1人 最大$25前後、Multi Pass 1人1日 $25〜$39）。買う前に公式アプリで確認してください。</small>
+      {mpDays > 0 && (
+        <button className="mini" onClick={() => onAll(false)}>
+          すべての日で Multi Pass を使わない
+        </button>
+      )}
     </div>
   );
 }
