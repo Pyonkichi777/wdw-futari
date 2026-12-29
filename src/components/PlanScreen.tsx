@@ -1760,16 +1760,13 @@ function ItemLine({
         {hint?.fixed && <small>取れた予約</small>}
         {hint?.manual && <small>✋ 決めた時刻</small>}
         {hint?.showFixed && <small>🔒 上演時刻</small>}
-        {item.memo && (
-          <small className="pl-memo" title={item.memo}>
-            📝メモ
-          </small>
-        )}
-        {/* 時短パスの印は時刻の下に（名前の行を増やさない） */}
+        {/* 時短パスの印（SP・MP T1・MP T2）は時刻の下に（名前の行を増やさない） */}
         {llMark(ride) && (
-          <small className={`pl-ll ll-${llKind(ride)}`} title={llLabel(ride)}>
-            {llMark(ride)}
-          </small>
+          <span className="pl-marks">
+            <small className={`pl-ll ll-${llKind(ride)}`} title={llLabel(ride)}>
+              {llMark(ride)}
+            </small>
+          </span>
         )}
       </span>
       <span className="pl-main">
@@ -1789,6 +1786,11 @@ function ItemLine({
             return null;
           })()}
           {low && <span className="pl-low" title="2人とも「どちらでも」">💤</span>}
+          {item.memo && (
+            <span className="pl-memo" title={item.memo} aria-label="メモあり">
+              📝
+            </span>
+          )}
         </span>
       </span>
       {rank && <span className={`plan-rank rank-${rank}`}>{rank}</span>}

@@ -4947,3 +4947,33 @@ details#plan-check > summary {
   color: #ffd27a;
   font-size: 0.6rem;
 }
+/* 時刻の下の印を1行に（時短パスの印＋📝） */
+.pl-time .pl-marks {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 3px;
+}
+.pl-time .pl-marks .pl-ll {
+  margin-top: 0;
+}
+:root .pl-time .pl-ll.pl-ll {
+  background: transparent !important;
+}
+.pl-time .pl-marks .pl-memo {
+  margin-top: 0;
+  font-size: 0.8rem;
+  line-height: 1;
+}
+.pl-time .pl-marks .pl-ll {
+  padding: 0 4px;
+}
+.pl-time .pl-marks .pl-memo {
+  font-size: 0.75rem;
+}
+/* 📝 は札の行の後ろに（時刻の列の幅は変えない） */
+.pl-tags > .pl-memo {
+  background: none !important;
+  padding: 0 2px !important;
+  font-size: 0.85rem;
+}
