@@ -4391,3 +4391,18 @@ button.sched-tile:active .sched-icon { transform: scale(0.94); }
   padding-left: 1.2em;
   font-size: 0.8rem;
 }
+/* 作戦の1行・予定の板のランキング */
+.pl-tags > .pl-pop,
+.sheet-tags .pl-pop { background: #fff1c2; color: #6b4a00; }
+.pl-tags > .pl-top10,
+.sheet-tags .pl-top10 { background: #ffe0ec; color: #8a1f4a; }
+:root[data-theme="dark"] .pl-tags > .pl-pop,
+:root[data-theme="dark"] .sheet-tags .pl-pop { background: #4a3a10; color: #ffd98a; }
+:root[data-theme="dark"] .pl-tags > .pl-top10,
+:root[data-theme="dark"] .sheet-tags .pl-top10 { background: #4a1f36; color: #ffb3d0; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .pl-tags > .pl-pop,
+  :root:not([data-theme="light"]) .sheet-tags .pl-pop { background: #4a3a10; color: #ffd98a; }
+  :root:not([data-theme="light"]) .pl-tags > .pl-top10,
+  :root:not([data-theme="light"]) .sheet-tags .pl-top10 { background: #4a1f36; color: #ffb3d0; }
+}

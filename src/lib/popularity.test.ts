@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { RIDES } from "../data/rides";
-import { popularRanking } from "./popularity";
+import { popularRanking, rideRanks } from "./popularity";
 
 describe("パークごとの人気ランキング", () => {
   it("Single Pass専用 → 人気グループ → Multi Pass → なし の順。同じ区分は口コミの件数の多い順", () => {
@@ -19,5 +19,18 @@ describe("パークごとの人気ランキング", () => {
       expect(list.every((e) => e.ride.kind === "ride" && e.ride.park === p)).toBe(true);
       expect(list.map((e) => e.rank)).toEqual(list.map((_, i) => i + 1));
     }
+  });
+});
+
+describe("乗り物ごとのランキング情報", () => {
+  it("パークの人気の順位・TOP10・口コミ", () => {
+    const fop = RIDES.find((r) => r.id === "flight-of-passage")!;
+    const r = rideRanks(fop, RIDES);
+    expect(r.park).toMatchObject({ rank: 1 });
+    expect(r.park!.total).toBeGreaterThan(3);
+    expect(r.top10).toBe(1);
+    expect(r.review).toContain("★4.8");
+    const show = RIDES.find((x) => x.kind === "night")!;
+    expect(rideRanks(show, RIDES).park).toBeNull();
   });
 });

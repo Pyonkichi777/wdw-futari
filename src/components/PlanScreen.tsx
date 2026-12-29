@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointer
 import { LL_LONG, LL_SHORT, LL_VERIFIED_AT, llKind, type LlKind } from "../lib/lightningLane";
 import { llStatus } from "../lib/llLive";
 import { LlStatusNote } from "./LlStatusNote";
+import { rideRanks } from "../lib/popularity";
 import { RIDES } from "../data/rides";
 import { DAY_LIMIT_MINUTES, TRANSPORT_LABEL, dayTimeline, hoursText, travel } from "../lib/timing";
 import { MULTI_PASS_PRICE_EXAMPLE } from "../lib/passCompare";
@@ -1402,6 +1403,15 @@ function ItemLine({
           {item.suggested && <span className="pl-sug">おすすめ</span>}
           {item.forced && <span className="pl-forced">手で追加</span>}
           {low && <span className="pl-low">💤</span>}
+          {(() => {
+            const rk = rideRanks(ride, RIDES);
+            return (
+              <>
+                {rk.park && <span className="pl-pop" title={`${parkName(ride.park)}の乗り物の人気ランキング`}>🏆{rk.park.rank}位</span>}
+                {rk.top10 !== null && <span className="pl-top10" title="乗らなかったら後悔するTOP10">後悔TOP{rk.top10}</span>}
+              </>
+            );
+          })()}
         </span>
       </span>
       {rank && <span className={`plan-rank rank-${rank}`}>{rank}</span>}
@@ -1527,6 +1537,20 @@ function ItemSheet({
             <li className={`ll ll-${llKind(ride)}`}>{!multiPass && ride.lightningLane === "multi" ? "並ぶ（この日は Multi Pass を使わない）" : LL_SHORT[llKind(ride)]}</li>
           )}
           <li>⏱ {hoursText(minutes)}</li>
+          {(() => {
+            const rk = rideRanks(ride, RIDES);
+            return (
+              <>
+                {rk.park && (
+                  <li className="pl-pop">
+                    🏆 {parkName(ride.park)}の人気 {rk.park.rank}位／{rk.park.total}（乗り物）
+                  </li>
+                )}
+                {rk.top10 !== null && <li className="pl-top10">★ 乗らなかったら後悔するTOP10 {rk.top10}位</li>}
+                {rk.review && <li>口コミ {rk.review}</li>}
+              </>
+            );
+          })()}
           {reserved !== undefined && <li className={reserved ? "rsv done" : "rsv todo"}>{reserved ? "✓ 予約済み" : "要予約・まだ"}</li>}
           {low && <li>💤 2人とも「どちらでも」</li>}
           {item.suggested && <li>アプリのおすすめで追加</li>}

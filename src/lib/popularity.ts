@@ -41,3 +41,22 @@ export function popularRanking(rides: readonly Ride[], park: ParkId, limit = 10)
       review: x.rating > 0 ? `★${x.rating.toFixed(1)}・${x.count.toLocaleString("en-US")}件` : null,
     }));
 }
+
+/** 乗り物ごとのランキング情報: パークの人気の順位（乗り物の中で）・「乗らなかったら後悔するTOP10」・口コミ */
+export interface RideRanks {
+  park: { rank: number; total: number } | null;
+  top10: number | null;
+  review: string | null;
+}
+
+export function rideRanks(ride: Ride, rides: readonly Ride[]): RideRanks {
+  const all = ride.kind === "ride" ? popularRanking(rides, ride.park, Infinity) : [];
+  const hit = all.find((e) => e.ride.id === ride.id);
+  const rv = REVIEWS[ride.id];
+  const sc = rv ? scoreOf(rv) : null;
+  return {
+    park: hit ? { rank: hit.rank, total: all.length } : null,
+    top10: ride.top10 ?? null,
+    review: sc?.rating ? `★${sc.rating.toFixed(1)}（${(rv?.count ?? 0).toLocaleString("en-US")}件）` : null,
+  };
+}
