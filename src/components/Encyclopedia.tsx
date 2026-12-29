@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { DATA_AS_OF, RIDES } from "../data/rides";
+import { MiniCard } from "./MiniCard";
 import { voteLabel } from "../lib/consensus";
 import { applyFilters } from "../lib/listFilters";
 import type { Votes } from "../types";
@@ -27,6 +29,16 @@ export function Encyclopedia({ myVotes, focus, onGoVote, plan, onAddToPlan, onGo
   const [filters, setFilters] = useListFilters("zukan");
   const lit = useRideFocus(focus);
   const { base, rides } = applyFilters(RIDES, filters, myVotes, focus?.rideId);
+  // 一覧は1〜2行の小さなカード。押すと詳しいカードが開く（飛んできたカードは開いておく）
+  const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set());
+  const toggle = (id: string): void =>
+    setOpened((cur) => {
+      const next = new Set(cur);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const inPlan = new Set(plan.days.flatMap((d) => d.items.map((i) => i.rideId)));
   return (
     <section>
       <h2>アトラクション図鑑</h2>
@@ -42,6 +54,7 @@ export function Encyclopedia({ myVotes, focus, onGoVote, plan, onAddToPlan, onGo
         park={filters.park}
         plan={plan}
         onPick={(id) => {
+          setOpened((cur) => new Set([...cur, id]));
           // 図鑑のそのカードへ（今の絞り込みで出ていなければ、絞り込みを外す）
           const go = (): void => document.getElementById(`ride-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
           if (document.getElementById(`ride-${id}`)) go();
@@ -55,9 +68,15 @@ export function Encyclopedia({ myVotes, focus, onGoVote, plan, onAddToPlan, onGo
       <div className="list">
         {rides.map((r) => {
           const mine = myVotes[r.id];
+          if (!opened.has(r.id) && focus?.rideId !== r.id) {
+            return <MiniCard key={r.id} ride={r} vote={mine ? voteLabel(r, mine) : null} inPlan={inPlan.has(r.id)} onOpen={() => toggle(r.id)} />;
+          }
           return (
+          <div key={r.id} className="card-open">
+          <button className="mini card-close" onClick={() => toggle(r.id)}>
+            ▲ 小さくする
+          </button>
           <RideCard
-            key={r.id}
             ride={r}
             detail
             lit={lit === r.id}
@@ -68,6 +87,7 @@ export function Encyclopedia({ myVotes, focus, onGoVote, plan, onAddToPlan, onGo
           >
             <PlanAdd ride={r} plan={plan} onAdd={(to) => onAddToPlan(r.id, to)} onGoPlan={onGoPlan} />
           </RideCard>
+          </div>
           );
         })}
         {rides.length === 0 && <p className="empty">この条件に当てはまるものはありません。</p>}

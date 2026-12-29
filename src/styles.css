@@ -4688,3 +4688,68 @@ button.sched-tile:active .sched-icon { transform: scale(0.94); }
 details#plan-check > summary {
   cursor: pointer;
 }
+/* 図鑑の小さなカード（押すと詳しいカード） */
+.mini-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.mini-card.park-MK { border-left-color: #4a7dff; }
+.mini-card.park-EP { border-left-color: #8a5cf6; }
+.mini-card.park-HS { border-left-color: #e5485e; }
+.mini-card.park-AK { border-left-color: #2f9e5b; }
+.mini-card.lit,
+.mini-card:focus-visible {
+  outline: 2px solid #ffd27a;
+}
+.mc-icon {
+  flex: 0 0 auto;
+  font-size: 1.2rem;
+}
+.mc-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.mc-name {
+  font-weight: 800;
+  font-size: 0.95rem;
+}
+.mc-sub {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.mc-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.mc-tags > span {
+  font-size: 0.7rem;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(127, 127, 127, 0.16);
+}
+.mc-go {
+  flex: 0 0 auto;
+  font-size: 1.3rem;
+  color: var(--muted);
+}
+.card-open {
+  margin: 0 0 12px;
+}
+.card-close {
+  display: block;
+  margin: 0 0 4px auto;
+}
