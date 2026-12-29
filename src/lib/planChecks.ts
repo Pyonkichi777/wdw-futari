@@ -117,6 +117,25 @@ export function checkPlan(plan: Plan, consensus: readonly ConsensusItem[], rideB
     }
   }
 
+  // 同じ予定が2日以上に入っている（1日の保存を戻したときなど）→ どの日に残すか選ぶ
+  const seen = new Set<string>();
+  for (const d of plan.days) {
+    for (const it of d.items) {
+      if (seen.has(it.rideId)) continue;
+      const dates = plan.days.filter((x) => x.items.some((i) => i.rideId === it.rideId)).map((x) => x.date);
+      if (dates.length < 2) continue;
+      seen.add(it.rideId);
+      const r = rideById(it.rideId);
+      const name = r?.nameJa ?? it.rideId;
+      out.push({
+        level: "yellow",
+        date: dates[0]!,
+        message: `「${name}」が${dates.map(md).join("・")}の${dates.length}日に入っています。どの日に残しますか？`,
+        choices: dates.map((x): Fix => ({ kind: "keepOn", date: x, rideId: it.rideId, text: `${md(x)}に残す` })),
+      });
+    }
+  }
+
   const mpDays = plan.days.filter(needsMultiPass).length;
   if (mpDays > 0) out.push({ level: "yellow", message: `Multi Passを買う日: ${mpDays}日（1日ごとに1人分ずつ料金がかかります）` });
   return out.sort((a, b) => (a.level === b.level ? 0 : a.level === "red" ? -1 : 1));

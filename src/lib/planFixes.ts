@@ -1,4 +1,5 @@
 import { parkName } from "../data/parks";
+import { keepOnlyOn } from "./daySaves";
 import { ITINERARY, TRIP } from "../data/trip";
 import type { ConsensusItem, MealPeriod, ParkId, PersonId, Rank, Ride } from "../types";
 import { METHOD_LABEL, SLOT_LABEL, chooseEarly, moveItem, removeItems, setDayParks, type DayPlan, type ExcludedItem, type Method, type Plan, type Slot } from "./plan";
@@ -8,11 +9,14 @@ export type Fix =
   | { kind: "move"; rideId: string; date: string; slot: Slot; method: Method; text: string }
   | { kind: "setParks"; date: string; morningPark: ParkId; eveningPark: ParkId; text: string; then?: { rideId: string; slot: Slot; method: Method } }
   /** 朝イチが2本以上の日に、どれを朝イチにするか（選んだもの以外は午前へ） */
-  | { kind: "earlyPick"; date: string; rideId: string; park: ParkId; text: string };
+  | { kind: "earlyPick"; date: string; rideId: string; park: ParkId; text: string }
+  /** 同じ予定が2日以上にあるとき、選んだ日にだけ残す */
+  | { kind: "keepOn"; date: string; rideId: string; text: string };
 
 export function applyFix(plan: Plan, fix: Fix): Plan {
   if (fix.kind === "move") return moveItem(plan, fix.rideId, { date: fix.date, slot: fix.slot, method: fix.method });
   if (fix.kind === "earlyPick") return chooseEarly(plan, fix.date, fix.rideId, fix.park);
+  if (fix.kind === "keepOn") return keepOnlyOn(plan, fix.rideId, fix.date);
   const next = setDayParks(plan, fix.date, { morningPark: fix.morningPark, eveningPark: fix.eveningPark });
   return fix.then ? moveItem(next, fix.then.rideId, { date: fix.date, slot: fix.then.slot, method: fix.then.method }) : next;
 }
