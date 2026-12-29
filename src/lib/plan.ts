@@ -1,6 +1,7 @@
 import type { ConsensusItem, MealPeriod, ParkId, PersonId, Rank, Ride } from "../types";
 import { STAR_WARS_DAY, crowdScore, type CrowdFeed } from "./crowd";
 import { dayCapacity, isRestSetting, restOf, type RestSetting } from "./rest";
+import { DAY_LIMIT_MINUTES, dayTimeline } from "./timing";
 
 /** 1日の時間の枠 */
 export type Slot = "early" | "am" | "lunch" | "pm" | "dinner" | "night";
@@ -117,6 +118,10 @@ export { STAR_WARS_DAY, isWeekend } from "./crowd";
 const DAY_CAPACITY = 10;
 const MULTI_PREBOOK = 3;
 const SINGLE_PER_DAY = 2;
+/** 食事はあとから入れるので、その分の見込み（昼食・夕食） */
+const MEAL_RESERVE = 150;
+/** S・Aは1日の目安をこの分まで超えて入れる */
+const OVER_SA = 60;
 
 interface Entry {
   ride: Ride;
@@ -194,6 +199,13 @@ function placeParkDay(day: DayPlan, pool: Entry[], placed: Set<string>, opts: { 
   };
   const count = (): number => day.items.filter((i) => i.method !== "meal").length;
   const cap = Math.min(DAY_CAPACITY, dayCapacity(restOf(day)));
+  // 入れる量は「時間」で決める: 入れたときの1日の合計（移動・余裕・休憩・食事の見込みを含む）が目安（約13時間）に収まるか
+  const lookup = new Map(pool.map((e) => [e.ride.id, e.ride]));
+  const totalWith = (e: Entry): number => {
+    const method: Method = e.ride.kind !== "ride" ? (e.ride.kind === "greet" || e.ride.kind === "walk" ? "standby" : "show") : e.ride.lightningLane === "multi" && day.multiPass === true ? "multi" : "standby";
+    const tmp: DayPlan = { ...day, items: [...day.items, { rideId: e.ride.id, slot: "pm", method }] };
+    return dayTimeline(tmp, (id) => lookup.get(id)).totalMinutes + MEAL_RESERVE;
+  };
 
   // 朝イチ: S→Aの順に、開園前入園できる乗り物から1本
   const early = inPark
@@ -226,9 +238,11 @@ function placeParkDay(day: DayPlan, pool: Entry[], placed: Set<string>, opts: { 
   const nextSlot = (): Slot => (toggle++ % 2 === 0 ? "am" : "pm");
   for (const e of inPark) {
     if (placed.has(e.ride.id)) continue;
-    // 休憩の分だけ目安を減らす。入りきらないとき、外すのはBだけ。S・Aは目安を2件まで超えて入れ、それでも入らなければ予備日（5/5）へ
-    if (e.rank === "B" && (!opts.allowB || count() >= cap)) continue;
-    if (count() >= cap + 2) break;
+    // 時刻の決まった夜のショー・パレードは時間で外さない
+    const timed = e.ride.kind === "night" || e.ride.kind === "parade";
+    // 入りきらないとき、外すのはBだけ。S・Aは目安を1時間・2件まで超えて入れ、それでも入らなければ予備日（5/5）へ
+    if (e.rank === "B" && (!opts.allowB || count() >= cap || (!timed && totalWith(e) > DAY_LIMIT_MINUTES))) continue;
+    if (!timed && (count() >= cap + 2 || totalWith(e) > DAY_LIMIT_MINUTES + OVER_SA)) continue;
     const r = e.ride;
     if (r.kind === "ride") {
       if (r.lightningLane === "single") {
