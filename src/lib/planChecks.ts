@@ -10,6 +10,8 @@ export interface PlanWarning {
   date?: string;
   /** おすすめの直し方（ボタンひとつで当てられる） */
   fix?: Fix;
+  /** どれかを選んで直す（朝イチが2本以上のときなど） */
+  choices?: Fix[];
 }
 
 const md = (iso: string): string => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;
@@ -36,7 +38,15 @@ export function checkPlan(plan: Plan, consensus: readonly ConsensusItem[], rideB
       // いちばん大事な1本を残し、2本目を午前へ
       const extra = [...early].sort((a, b) => RANK_ORDER[rankOf(a.rideId)] - RANK_ORDER[rankOf(b.rideId)])[1];
       const r = extra && rideById(extra.rideId);
-      out.push(withFix({ level: "red", date: d.date, message: `${day}: 朝イチが${early.length}本あります（1本だけにする）` }, r ? fixMethod(d, r, "am", bestMethod(r, d, rideById, r.id), "朝イチは1本だけ。午前に回す") : null));
+      // どちらを朝イチにするか、2人で選べるように（選ぶと、その日を組み直す）
+      const choices: Fix[] = early.flatMap((i): Fix[] => {
+        const x = rideById(i.rideId);
+        return x && x.earlyEntry ? [{ kind: "earlyPick", date: d.date, rideId: x.id, park: d.morningPark, text: `「${x.nameJa}」を朝イチに` }] : [];
+      });
+      out.push({
+        ...withFix({ level: "red", date: d.date, message: `${day}: 朝イチ（開園前入園）が${early.length}本あります。開園前に乗れるのは1本だけです。どれを朝イチにしますか？（選ばなかったものは午前に回し、この日を組み直します）` }, r ? fixMethod(d, r, "am", bestMethod(r, d, rideById, r.id), "朝イチは1本だけ。午前に回す") : null),
+        ...(choices.length > 1 ? { choices } : {}),
+      });
     }
     for (const i of early) {
       const r = rideById(i.rideId);
