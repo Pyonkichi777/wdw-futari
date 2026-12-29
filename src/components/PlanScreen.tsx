@@ -8,6 +8,7 @@ import { LlStatusNote } from "./LlStatusNote";
 import { TripBox } from "./TripBox";
 import { StrategyPanel } from "./StrategyPanel";
 import { SALES_TAX, applyStrategies } from "../lib/strategies";
+import { closeOf, closeText, closingIssues } from "../lib/closing";
 import { newDaySaveId, restoreDay, type DaySave } from "../lib/daySaves";
 import { rideRanks } from "../lib/popularity";
 import { RIDES } from "../data/rides";
@@ -67,7 +68,7 @@ import {
 } from "../lib/plan";
 import { checkPlan, fixAllReds, type PlanWarning } from "../lib/planChecks";
 import { clock, dayTimes, timeHints, type FixedTimes, type TimeHint } from "../lib/bookTimes";
-import { toMinutes, type HoursFeed } from "../lib/hours";
+import type { HoursFeed } from "../lib/hours";
 import { newSnapshotId, type PlanSnapshot } from "../lib/snapshots";
 import { SnapshotPanel } from "./SnapshotPanel";
 import { PlanTextPanel } from "./PlanTextPanel";
@@ -284,15 +285,14 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
       if (x?.worstLate) return [{ level: "yellow" as const, date: d.date, message: `${dayLabel(d.date)}: 取れた予約「${name}」（${clock(x.at)}）は、前の時短パスに予約枠の最後の時刻で乗ると間に合いません。前の時短パスは枠の早めに乗る` }];
       return [];
     });
-    // 公式の営業時間が出ていれば、閉園を過ぎる予定を知らせる
-    const closing = d.items.flatMap((i): PlanWarning[] => {
-      const r = rideById(i.rideId);
-      const x = h.get(i.rideId);
-      const ph = r ? hours?.days[d.date]?.[r.park] : undefined;
-      if (!r || !x || !ph || r.dining?.inPark === false) return [];
-      const close = toMinutes(ph.extendedClose ?? ph.close);
-      return x.at >= close ? [{ level: "yellow", date: d.date, message: `${dayLabel(d.date)}: 「${r.nameJa}」（${clock(x.at)}頃）は${parkName(r.park)}の閉園（${ph.extendedClose ?? ph.close}）を過ぎます` }] : [];
-    });
+    // 閉園の後に始まる予定（公式の営業時間が出ていればその日の閉園で🔴、出るまでは例年の目安の閉園で🟡）
+    const closing = closingIssues(d, rideById, hours, fixedTimesFor(checks, d.date)).map(
+      (c): PlanWarning => ({
+        level: c.close.official ? "red" : "yellow",
+        date: d.date,
+        message: `${dayLabel(d.date)}: 「${c.name}」は${clock(c.at)}頃からで、${parkName(c.park)}の閉園（${closeText(c.close)}）の後です。${c.close.official ? "公式の営業時間で閉園後なので、" : "閉園時刻は例年の目安。"}前の予定を減らすか、別の日に動かしてください`,
+      }),
+    );
     // 空きすぎ（3時間以上）と、食事なし（🟡）
     const adv = dayAdvice(d, rideById, hours, fixedTimesFor(checks, d.date));
     const advice: PlanWarning[] = [
@@ -1122,6 +1122,8 @@ function DayCard({
           {" ・ "}
           {restLabel(restOf(day))}
           {" ・ "}Multi Pass {day.multiPass ? "使う" : "使わない"}
+          {" ・ "}閉園 {closeText(closeOf(hours, day.date, day.morningPark))}
+          {day.eveningPark !== day.morningPark && `（${PARK_SHORT[day.eveningPark]} ${closeText(closeOf(hours, day.date, day.eveningPark))}）`}
         </p>
         {advice.multiDays.has(day.date) && (
           <p className="pass-advice-day">
