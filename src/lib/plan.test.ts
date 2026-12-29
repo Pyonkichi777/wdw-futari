@@ -102,8 +102,10 @@ describe("作戦の自動作成", () => {
     expect(checkPlan(plan, consensus, rideById).filter((w) => w.level === "red")).toEqual([]);
   });
 
-  it("Multi Passを使う日が分かる", () => {
-    expect(plan.days.some(needsMultiPass)).toBe(true);
+  it("Multi Passを使う日が分かる（初期値は使わない。使う日を決めたらその日だけ）", () => {
+    expect(plan.days.some(needsMultiPass)).toBe(false);
+    const p = buildPlan(consensus, rideById, TRIP.parkDays, { multiPass: { [TRIP.parkDays[2]!]: true } });
+    expect(p.days.filter(needsMultiPass).map((d) => d.date)).toEqual([TRIP.parkDays[2]]);
   });
 });
 

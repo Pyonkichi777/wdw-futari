@@ -37,6 +37,8 @@ export interface DayPlan {
   rest?: RestSetting;
   /** 2人が並べ替えた日（自動の「近い順」で並べ直さない）。「自動の並びに戻す」で外す */
   manualOrder?: true;
+  /** この日は Multi Pass を買って使う（2人で決めた例外）。なければ使わない（Single Pass と開園前入園・並ぶで回る）。組み直しても日付ごとに残す */
+  multiPass?: true;
 }
 
 /** 作戦から外したもの（どこにあったか・誰が外したかを残し、元に戻せるようにする） */
@@ -211,6 +213,9 @@ function placeParkDay(day: DayPlan, pool: Entry[], placed: Set<string>, opts: { 
           singles += 1;
           put(e, nextSlot(), "single");
         } else put(e, nextSlot(), "standby");
+      } else if (r.lightningLane === "multi" && day.multiPass !== true) {
+        // Multi Pass を使わない日: 1人乗り専用の列があれば使い、なければ並ぶ
+        put(e, nextSlot(), r.singleRider ? "singleRider" : "standby");
       } else if (r.lightningLane === "multi") {
         const tierLimited = r.multiPassTier === 1 && r.park !== "AK";
         // 事前予約の3枠は、空いていればBでも使う（買った Multi Pass を無駄にしない）
@@ -273,7 +278,7 @@ export function buildPlan(
   consensus: readonly ConsensusItem[],
   rideById: (id: string) => Ride | undefined,
   dates: readonly string[],
-  opts: { focusParks?: readonly ParkId[]; excluded?: readonly ExcludedItem[]; crowd?: CrowdFeed | null; fixedParks?: FixedParks; rest?: Readonly<Record<string, RestSetting>> } = {},
+  opts: { focusParks?: readonly ParkId[]; excluded?: readonly ExcludedItem[]; crowd?: CrowdFeed | null; fixedParks?: FixedParks; rest?: Readonly<Record<string, RestSetting>>; multiPass?: Readonly<Record<string, true>> } = {},
 ): Plan {
   const skip = new Set((opts.excluded ?? []).map((e) => e.rideId));
   const pool: Entry[] = consensus.flatMap((c, order): Entry[] => {
@@ -310,11 +315,11 @@ function placeAll(
   focusParks: readonly ParkId[],
   skip: ReadonlySet<string>,
   rideById: (id: string) => Ride | undefined,
-  opts: { excluded?: readonly ExcludedItem[]; fixedParks?: FixedParks; rest?: Readonly<Record<string, RestSetting>> },
+  opts: { excluded?: readonly ExcludedItem[]; fixedParks?: FixedParks; rest?: Readonly<Record<string, RestSetting>>; multiPass?: Readonly<Record<string, true>> },
 ): Plan {
   const days: DayPlan[] = dates.slice(0, PARK_IDS.length).map((date, i) => {
     const park = order[i] ?? "MK";
-    return { date, morningPark: park, eveningPark: park === "AK" ? "EP" : park, items: [], ...(opts.rest?.[date] ? { rest: opts.rest[date] } : {}) };
+    return { date, morningPark: park, eveningPark: park === "AK" ? "EP" : park, items: [], ...(opts.rest?.[date] ? { rest: opts.rest[date] } : {}), ...(opts.multiPass?.[date] ? { multiPass: true as const } : {}) };
   });
   const placed = new Set<string>();
   for (const d of days) placeParkDay(d, pool, placed, { allowB: true });
@@ -328,7 +333,7 @@ function placeAll(
     // 本命パークは、残りが同じなら優先（本命の取りこぼし回収・もう一度乗る）
     const focusBonus = (p: ParkId): number => (focusParks.includes(p) ? PARK_IDS.length - focusParks.indexOf(p) : 0);
     const park = opts.fixedParks?.[reserveDate] ?? [...PARK_IDS].sort((a, b) => left(b) - left(a) || focusBonus(b) - focusBonus(a) || sCount(b) - sCount(a))[0] ?? "MK";
-    const reserve: DayPlan = { date: reserveDate, morningPark: park, eveningPark: park, items: [], ...(opts.rest?.[reserveDate] ? { rest: opts.rest[reserveDate] } : {}) };
+    const reserve: DayPlan = { date: reserveDate, morningPark: park, eveningPark: park, items: [], ...(opts.rest?.[reserveDate] ? { rest: opts.rest[reserveDate] } : {}), ...(opts.multiPass?.[reserveDate] ? { multiPass: true as const } : {}) };
     placeParkDay(reserve, pool, placed, { allowB: false });
     days.push(reserve);
   }
@@ -401,6 +406,43 @@ export function keepForced(prev: Plan, next: Plan): Plan {
 export const setDayRest = (plan: Plan, date: string, rest: RestSetting): Plan => ({ ...plan, days: plan.days.map((d) => (d.date === date ? { ...d, rest } : d)) });
 
 /** 作戦の日ごとの休憩（組み直すときに日付ごとに引き継ぐ） */
+/** Multi Pass を使う日（日付 → true）。組み直しても日付ごとに残す */
+export const multiPassByDate = (plan: Plan): Record<string, true> => Object.fromEntries(plan.days.flatMap((d) => (d.multiPass ? [[d.date, true as const]] : [])));
+
+/**
+ * その日に Multi Pass を使うかを決める。予定の乗り方もその場で替える。
+ * - 使わない: Multi Pass の予定 → 1人乗り専用の列（あれば）か、並ぶ
+ * - 使う: 並ぶ予定の Multi Pass 対象を、上から順に事前予約（3本まで・人気グループは1日1本）→ 使った後の追加予約に
+ */
+export function setDayMultiPass(plan: Plan, date: string, on: boolean, rideById: (id: string) => Ride | undefined): Plan {
+  return {
+    ...plan,
+    days: plan.days.map((d) => {
+      if (d.date !== date) return d;
+      const { multiPass: _old, ...base } = d;
+      if (!on) return { ...base, items: d.items.map((i) => (i.method === "multi" || i.method === "multiExtra" ? { ...i, method: rideById(i.rideId)?.singleRider ? ("singleRider" as const) : ("standby" as const) } : i)) };
+      const tier1 = (r: Ride | undefined): boolean => r?.multiPassTier === 1 && r.park !== "AK";
+      let pre = d.items.filter((i) => i.method === "multi").length;
+      let t1 = d.items.filter((i) => i.method === "multi" && tier1(rideById(i.rideId))).length;
+      const items = d.items.map((i): PlanItem => {
+        const r = rideById(i.rideId);
+        if (!r || r.lightningLane !== "multi" || (i.method !== "standby" && i.method !== "singleRider")) return i;
+        if (pre < MULTI_PREBOOK && (!tier1(r) || t1 === 0)) {
+          pre += 1;
+          if (tier1(r)) t1 += 1;
+          return { ...i, method: "multi" };
+        }
+        return i.method === "singleRider" ? i : { ...i, method: "multiExtra" };
+      });
+      return { ...base, items, multiPass: true };
+    }),
+  };
+}
+
+/** すべての日をまとめて Multi Pass を使う／使わないにする */
+export const setAllMultiPass = (plan: Plan, on: boolean, rideById: (id: string) => Ride | undefined): Plan =>
+  plan.days.reduce((p, d) => setDayMultiPass(p, d.date, on, rideById), plan);
+
 export const restByDate = (plan: Plan): Record<string, RestSetting> => Object.fromEntries(plan.days.flatMap((d) => (d.rest ? [[d.date, d.rest]] : [])));
 
 /**
@@ -617,6 +659,7 @@ export function parsePlan(data: unknown): Plan {
             items,
             ...(isRestSetting(day.rest) ? { rest: day.rest } : {}),
             ...(day.manualOrder === true ? { manualOrder: true as const } : {}),
+            ...(day.multiPass === true ? { multiPass: true as const } : {}),
           },
         ];
       })

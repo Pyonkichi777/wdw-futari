@@ -72,6 +72,9 @@ export function checkPlan(plan: Plan, consensus: readonly ConsensusItem[], rideB
     for (const i of d.items) {
       const r = rideById(i.rideId);
       if (!r) continue;
+      if ((i.method === "multi" || i.method === "multiExtra") && d.multiPass !== true && r.lightningLane === "multi") {
+        out.push(withFix({ level: "red", date: d.date, message: `${day}: この日は Multi Pass を使わない設定ですが、「${r.nameJa}」が Multi Pass になっています` }, fixMethod(d, r, i.slot, bestMethod(r, d, rideById, r.id), r.singleRider ? "1人乗り専用の列に" : "並ぶに")));
+      }
       if (i.method === "multi" || i.method === "multiExtra") {
         if (r.lightningLane !== "multi") out.push(withFix({ level: "red", date: d.date, message: `${day}: 「${r.nameJa}」はMulti Passの対象外です` }, fixMethod(d, r, i.slot, bestMethod(r, d, rideById, r.id), "使える方法に")));
       }
@@ -88,7 +91,9 @@ export function checkPlan(plan: Plan, consensus: readonly ConsensusItem[], rideB
         if (!r.dining.meals.includes(meal)) out.push(withFix({ level: "red", date: d.date, message: `${day}: 「${r.nameJa}」はその時間帯に営業していません（キャラクターが出る時間帯でない）` }, suggestPlace(plan, r, rideById, {})));
       }
       if (rideRank(consensus, i.rideId) === "S" && i.method === "standby" && r.lightningLane !== "none") {
-        out.push({ level: "yellow", date: d.date, message: `${day}: Sの「${r.nameJa}」がふつうに並ぶだけになっています（時短パスを検討）` });
+        if (d.multiPass === true || r.lightningLane === "single") out.push({ level: "yellow", date: d.date, message: `${day}: Sの「${r.nameJa}」がふつうに並ぶだけになっています（時短パスを検討）` });
+        else if (i.slot !== "early" && i.slot !== "night")
+          out.push({ level: "yellow", date: d.date, message: `${day}: Sの「${r.nameJa}」を混む時間帯に並ぶ予定です。朝イチ（開園前入園）か夜（夜のショーの最中・閉園前）に回すと待ちが短く済みます` });
       }
     }
     const breakfast = d.items.find((i) => i.method === "meal" && (i.slot === "early" || i.slot === "am"));

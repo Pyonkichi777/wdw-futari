@@ -61,7 +61,8 @@ describe("「2人ともどちらでも」を一度まとめて外したら、戻
 
 describe("作戦の時刻と、予約の「選ぶ時間枠」は同じ", () => {
   it("Single Pass・Multi Pass・食事の時間枠は、作戦に出る時刻と一致する", () => {
-    const plan = buildPlan(consensus, rideById, TRIP.parkDays);
+    // Multi Pass を使う日として組む
+    const plan = buildPlan(consensus, rideById, TRIP.parkDays, { multiPass: Object.fromEntries(TRIP.parkDays.map((d) => [d, true as const])) });
     const tasks = reservationTasks(plan, rideById);
     let checked = 0;
     for (const d of plan.days) {

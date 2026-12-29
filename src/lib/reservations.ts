@@ -55,7 +55,8 @@ export function reservationTasks(plan: Plan, rideById: (id: string) => Ride | un
       if (it.method === "single") {
         out.push({ id: `sp:${d.date}:${r.id}`, kind: "single", rideIds: [r.id], title: `${md(d.date)} Single Pass を買う: ${r.nameJa}`, detail: "1本ずつ有料。売り切れることがあるので予約開始と同時に", opens: llOpens, pick: `${md(d.date)} ${hint(r.id)}` });
       }
-      if (it.method === "early" && r.lightningLane === "single") {
+      // 保険の Single Pass は、Multi Pass を使う日だけ案内する（使わない日は費用を抑えるため、朝イチで乗るものは買わない）
+      if (it.method === "early" && r.lightningLane === "single" && d.multiPass === true) {
         out.push({
           id: `spo:${d.date}:${r.id}`,
           kind: "singleOptional",

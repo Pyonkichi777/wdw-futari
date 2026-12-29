@@ -9,7 +9,7 @@ import { BUFFER_MINUTES, REST_EVERY_MINUTES, REST_MINUTES, dayTimeline, walkMinu
 
 const ids = ["flight-of-passage", "navi-river", "everest", "kilimanjaro", "rise-of-the-resistance", "millennium-falcon", "slinky-dog", "toy-story-mania", "tower-of-terror", "runaway-railway", "guardians", "test-track", "soarin", "frozen", "remy", "spaceship-earth", "tron", "seven-dwarfs", "space-mountain", "big-thunder", "pirates", "haunted-mansion", "peter-pan", "jungle-cruise", "tiana", "happily-ever-after", "luminous", "park-be-our-guest", "dine-tusker-house"];
 const consensus: ConsensusItem[] = ids.map((rideId, i) => ({ rideId, rank: i % 3 === 0 ? ("S" as const) : ("A" as const), ...(rideById(rideId)?.dining ? { meal: "lunch" as const } : {}) }));
-const plan = optimizePlan(buildPlan(consensus, rideById, TRIP.parkDays));
+const plan = optimizePlan(buildPlan(consensus, rideById, TRIP.parkDays, { multiPass: Object.fromEntries(TRIP.parkDays.map((d) => [d, true as const])) }));
 
 describe("各予定の間: 移動（距離から）・余裕・1時間半ごとのトイレ休憩", () => {
   it("歩く時間は距離から（遠いアナ雪→レミーは長く、隣どうしは短く）。最低5分", () => {

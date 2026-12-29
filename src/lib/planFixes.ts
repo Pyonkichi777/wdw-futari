@@ -32,6 +32,8 @@ export function bestMethod(r: Ride, d: DayPlan | undefined, rideById: (id: strin
   if (r.kind !== "ride") return "standby";
   const items = (d?.items ?? []).filter((i) => i.rideId !== exclude);
   if (r.lightningLane === "single") return items.filter((i) => i.method === "single").length < 2 ? "single" : "standby";
+  // Multi Pass を使わない日は、1人乗り専用の列か並ぶ
+  if (r.lightningLane === "multi" && d?.multiPass !== true) return r.singleRider ? "singleRider" : "standby";
   if (r.lightningLane === "multi") {
     const pre = items.filter((i) => i.method === "multi");
     const tier1 = (x: Ride | undefined): boolean => x?.multiPassTier === 1 && x.park !== "AK";
