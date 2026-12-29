@@ -47,6 +47,7 @@ import {
   type Plan,
   type PlanItem,
   type Slot,
+  WHEN_LABEL,
 } from "../lib/plan";
 import { checkPlan, fixAllReds, type PlanWarning } from "../lib/planChecks";
 import { clock, dayTimes, type FixedTimes, type TimeHint } from "../lib/bookTimes";
@@ -1001,7 +1002,7 @@ function DayCard({
                 ride={r}
                 rank={rankOf(r.id)}
                 item={it}
-                minutes={minutes}
+                minutes={hint ? hint.end - hint.at : minutes}
                 hint={hint}
                 votes={voteText(r)}
                 low={isLow(r.id)}
@@ -1326,7 +1327,7 @@ function ItemLine({
           {ride.nameJa}
         </span>
         <span className="pl-tags">
-          <span className={`pl-method m-${item.method}`}>{METHOD_SHORT[item.method]}</span>
+          <span className={`pl-method m-${item.method}`}>{item.when ? `${item.method === "singleRider" ? "1人乗り列・" : ""}${WHEN_LABEL[item.when]}` : METHOD_SHORT[item.method]}</span>
           {reserved !== undefined && <span className={reserved ? "rsv done" : "rsv todo"}>{reserved ? "✓予約済み" : "要予約"}</span>}
           {item.suggested && <span className="pl-sug">おすすめ</span>}
           {item.forced && <span className="pl-forced">手で追加</span>}
@@ -1448,6 +1449,7 @@ function ItemSheet({
         </div>
         <ul className="sheet-tags">
           <li className={`plan-method m-${item.method}`}>{METHOD_LABEL[item.method]}</li>
+          {item.when && <li className="plan-when">{item.when === "open" ? "⏰ 開園直後に並ぶ（いちばん空く時間）" : "🌙 夜に並ぶ（夜のショーの前。昼より空く）"}</li>}
           {ride.kind === "ride" && (
             <li className={`ll ll-${llKind(ride)}`}>{!multiPass && ride.lightningLane === "multi" ? "並ぶ（この日は Multi Pass を使わない）" : LL_SHORT[llKind(ride)]}</li>
           )}

@@ -4227,3 +4227,7 @@ button.sched-tile:active .sched-icon { transform: scale(0.94); }
   font-size: 0.8rem;
   font-weight: 800;
 }
+.sheet-tags .plan-when {
+  background: #e8e1ff;
+  color: #3d2a8a;
+}
