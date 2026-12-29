@@ -4879,3 +4879,10 @@ details#plan-check > summary {
   :root:not([data-theme="light"]) .pl-time .pl-ll.ll-multiTier1 { color: #ffd166 !important; }
   :root:not([data-theme="light"]) .pl-time .pl-ll.ll-multi { color: #8fbaff !important; }
 }
+/* 予定の板の開園前入園の可否 */
+.sheet-tags .ee.ok { background: #fff1c2; color: #6b4a00; }
+.sheet-tags .ee.no { background: rgba(127, 127, 127, 0.16); color: var(--muted); }
+:root[data-theme="dark"] .sheet-tags .ee.ok { background: #4a3a10; color: #ffd98a; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .sheet-tags .ee.ok { background: #4a3a10; color: #ffd98a; }
+}

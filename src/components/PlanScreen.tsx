@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, useCallback } from "react";
 import { LL_LONG, LL_SHORT, LL_VERIFIED_AT, llKind, llLabel, llMark, type LlKind } from "../lib/lightningLane";
 import { llStatus } from "../lib/llLive";
+import { eeStatus } from "../lib/eeLive";
+/** rides.ts の開園前入園の対象を最後に公式で確認した日（ee.json がまだ読めないとき） */
+const EE_VERIFIED_AT = "2026-12-29";
 import { LlStatusNote } from "./LlStatusNote";
 import { TripBox } from "./TripBox";
 import { StrategyPanel } from "./StrategyPanel";
@@ -1885,6 +1888,11 @@ function ItemSheet({
         <ul className="sheet-tags">
           <li className={`plan-method m-${item.method}`}>{METHOD_LABEL[item.method]}</li>
           {item.when && <li className="plan-when">{item.when === "open" ? "⏰ 開園直後に並ぶ（いちばん空く時間）" : "🌙 夜に並ぶ（夜のショーの前。昼より空く）"}</li>}
+          {ride.kind !== "dining" && ride.kind !== "greet" && ride.kind !== "walk" && (
+            <li className={ride.earlyEntry ? "ee ok" : "ee no"} title={`開園前入園（公式で${eeStatus.checkedAt ?? EE_VERIFIED_AT}に確認）`}>
+              {ride.earlyEntry ? "🌅 開園前入園できる" : "開園前入園の対象外"}
+            </li>
+          )}
           {ride.lightningLane !== "none" && (
             <li className={`ll ll-${llKind(ride)}`}>
               {llLabel(ride)}

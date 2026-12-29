@@ -1,0 +1,92 @@
+{
+  "source": {
+    "name": "Walt Disney World 公式（Early Theme Park Entry）",
+    "url": "https://disneyworld.disney.go.com/guest-services/early-entry/"
+  },
+  "fetchedAt": "2026-12-29",
+  "official": {
+    "alien-saucers": true,
+    "astro-orbiter": true,
+    "barnstormer": true,
+    "buzz-lightyear": true,
+    "carousel-of-progress": true,
+    "carrousel": true,
+    "dumbo": true,
+    "everest": true,
+    "flight-of-passage": true,
+    "frozen": true,
+    "guardians": true,
+    "little-mermaid-ride": true,
+    "mad-tea-party": true,
+    "millennium-falcon": true,
+    "mission-space": true,
+    "navi-river": true,
+    "peoplemover": true,
+    "peter-pan": true,
+    "pooh": true,
+    "remy": true,
+    "rise-of-the-resistance": true,
+    "rock-n-roller": true,
+    "runaway-railway": true,
+    "seas-with-nemo": true,
+    "seven-dwarfs": true,
+    "slinky-dog": true,
+    "small-world": true,
+    "soarin": true,
+    "space-mountain": true,
+    "spaceship-earth": true,
+    "speedway": true,
+    "star-tours": true,
+    "test-track": true,
+    "tower-of-terror": true,
+    "toy-story-mania": true,
+    "zootopia": true
+  },
+  "parks": {
+    "MK": [
+      "“it’s a small world”",
+      "Astro Orbiter",
+      "Buzz Lightyear’s Space Ranger Spin",
+      "Dumbo the Flying Elephant",
+      "Mad Tea Party",
+      "Peter Pan’s Flight",
+      "Prince Charming Regal Carrousel",
+      "Seven Dwarfs Mine Train",
+      "Space Mountain",
+      "The Barnstormer",
+      "The Many Adventures of Winnie the Pooh",
+      "Tomorrowland Speedway",
+      "Tomorrowland Transit Authority PeopleMover",
+      "Under the Sea ~ Journey of The Little Mermaid",
+      "Walt Disney’s Carousel of Progress"
+    ],
+    "EP": [
+      "Frozen Ever After",
+      "Guardians of the Galaxy: Cosmic Rewind",
+      "Mission: SPACE",
+      "Remy's Ratatouille Adventure",
+      "Soarin’ Around the World",
+      "Spaceship Earth",
+      "Test Track",
+      "The Seas with Nemo & Friends"
+    ],
+    "HS": [
+      "Alien Swirling Saucers",
+      "Mickey & Minnie’s Runaway Railway",
+      "Millennium Falcon: Smugglers Run",
+      "Rock ’n’ Roller Coaster Starring The Muppets",
+      "Slinky Dog Dash",
+      "Star Tours – The Adventures Continue",
+      "Star Wars: Rise of the Resistance",
+      "The Twilight Zone Tower of Terror ™",
+      "Toy Story Mania!"
+    ],
+    "AK": [
+      "Avatar Flight of Passage",
+      "Expedition Everest – Legend of the Forbidden Mountain",
+      "Na’vi River Journey",
+      "Zootopia: Better Zoogether!"
+    ]
+  },
+  "unmatched": []
+}

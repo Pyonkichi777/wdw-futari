@@ -2,6 +2,7 @@ import { THEME_LABEL, nextTheme, readTheme, saveTheme, type Theme } from "./lib/
 import type { PlanSnapshot } from "./lib/snapshots";
 import { fetchHoursFeed, type HoursFeed } from "./lib/hours";
 import { fetchLlFeed, takeLlFeed } from "./lib/llLive";
+import { fetchEeFeed, takeEeFeed } from "./lib/eeLive";
 import type { DaySave } from "./lib/daySaves";
 import { RIDES } from "./data/rides";
 import { fetchCrowdFeed, type CrowdFeed } from "./lib/crowd";
@@ -191,6 +192,22 @@ function Main({ me, store, banner, onSwitch, switchLabel }: { me: PersonId; stor
   }, []);
   // 公式の時短パスの対象（public/ll.json。毎朝の巡回が公式から取り込む）。読み込んだら乗り物の区分を公式の最新に合わせて描き直す
   const [, setLlAt] = useState<string | null>(null);
+  // 公式の開園前入園の対象（public/ee.json。毎朝の巡回が公式から取り込む）
+  const [, setEeAt] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    fetchEeFeed().then(
+      (f) => {
+        if (!alive || !f) return;
+        takeEeFeed(f, RIDES);
+        setEeAt(f.fetchedAt);
+      },
+      () => undefined,
+    );
+    return () => {
+      alive = false;
+    };
+  }, []);
   useEffect(() => {
     let alive = true;
     fetchLlFeed().then(
