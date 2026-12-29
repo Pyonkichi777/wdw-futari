@@ -4,6 +4,7 @@ import { applyFilters } from "../lib/listFilters";
 import type { Votes } from "../types";
 import type { Method, Plan, Slot } from "../lib/plan";
 import { PlanAdd } from "./PlanAdd";
+import { PopularRanking } from "./PopularRanking";
 import { RideCard } from "./RideCard";
 import { useRideFocus, type RideFocus } from "./useRideFocus";
 import { ListFilterBar } from "./ListFilterBar";
@@ -35,6 +36,19 @@ export function Encyclopedia({ myVotes, focus, onGoVote, plan, onAddToPlan, onGo
         </p>
       </details>
       <ListFilterBar filters={filters} onChange={setFilters} base={base} myVotes={myVotes} />
+      <PopularRanking
+        park={filters.park}
+        plan={plan}
+        onPick={(id) => {
+          // 図鑑のそのカードへ（今の絞り込みで出ていなければ、絞り込みを外す）
+          const go = (): void => document.getElementById(`ride-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+          if (document.getElementById(`ride-${id}`)) go();
+          else {
+            setFilters({ ...filters, kind: "ALL", features: [], statuses: [], q: "" });
+            setTimeout(go, 100);
+          }
+        }}
+      />
       <p className="count">{rides.length}件を表示</p>
       <div className="list">
         {rides.map((r) => {
