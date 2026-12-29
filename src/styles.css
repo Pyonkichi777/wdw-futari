@@ -4331,3 +4331,55 @@ button.sched-tile:active .sched-icon { transform: scale(0.94); }
   font-size: 0.75rem;
   color: var(--muted);
 }
+/* 時短パスの損得 */
+.pass-panel .vph {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.pass-panel .vph input,
+.price-in input {
+  width: 4.5em;
+  margin: 0 4px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  font-size: 1rem;
+}
+.pass-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pass-name {
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.pass-name small {
+  margin-left: 4px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.price-in {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  font-size: 0.85rem;
+}
+.pass-value {
+  display: block;
+  margin: 2px 0 4px 28px;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.pass-value.v-buy strong {
+  color: #2e9e5b;
+}
+.pass-days li > .mini {
+  margin-left: 28px;
+}
+.pass-sum p {
+  margin: 4px 0;
+}

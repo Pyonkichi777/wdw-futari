@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointer
 import { LL_LONG, LL_SHORT, LL_VERIFIED_AT, llKind, type LlKind } from "../lib/lightningLane";
 import { RIDES } from "../data/rides";
 import { DAY_LIMIT_MINUTES, TRANSPORT_LABEL, dayTimeline, hoursText, travel } from "../lib/timing";
-import { multiPassDiff } from "../lib/passCompare";
+import { MULTI_PASS_PRICE_EXAMPLE } from "../lib/passCompare";
+import { SINGLE_PASS_PRICE_EXAMPLE, applyPassAdvice, multiValue, passTotals, setPassPrice, singleKey, singleValues, valuePerHourOf, type PassValue, type Verdict } from "../lib/passValue";
 import type { Fix } from "../lib/planFixes";
 import { WhereNow, todayInOrlando } from "./WhereNow";
 import { REST_AWAY_OPTIONS, REST_FROM_OPTIONS, SHORT_STAY_MINUTES, canRestIndoor, restOf, withTiming, type RestSetting } from "../lib/rest";
@@ -166,6 +167,7 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
       rest: restByDate(base),
       multiPass: multiPassByDate(base),
       ...(base.earlyPick ? { earlyPick: base.earlyPick } : {}),
+      ...(base.skipSingle ? { skipSingle: base.skipSingle } : {}),
     });
     // 図鑑から手で入れたものは、組み直しても同じ日・時間・乗り方に戻す
     const kept = keepForced(cur, { ...p, days: p.days.map(routeDay) });
@@ -571,6 +573,20 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
             onAll={(on) => {
               if (window.confirm(on ? "すべての日で Multi Pass を使うようにします。並ぶ予定の一部が Multi Pass に替わります。よろしいですか？" : "すべての日で Multi Pass を使わないようにします。Multi Pass の予定は、1人乗り専用の列か並ぶに替わります。よろしいですか？"))
                 save((p) => setAllMultiPass(p, on, rideById));
+            }}
+            onSingle={(date, id, buy) =>
+              save((p) => {
+                const skip = new Set(p.skipSingle ?? []);
+                if (buy) skip.delete(id);
+                else skip.add(id);
+                const { skipSingle: _s, ...rest } = p;
+                return rebuildDay(skip.size > 0 ? { ...rest, skipSingle: [...skip] } : rest, date, items, rideById);
+              })
+            }
+            onPrice={(kind, key, price) => save((p) => setPassPrice(p, kind, key, price))}
+            onValuePerHour={(v) => save((p) => ({ ...p, valuePerHour: v }))}
+            onAdvice={() => {
+              if (window.confirm("損得の判定どおりに、Multi Pass を使う日と Single Pass を買う乗り物を決め、すべての日を組み直します（予定は減らしません）。よろしいですか？")) save((p) => applyPassAdvice(p, items, rideById));
             }}
           />
 
@@ -1636,46 +1652,176 @@ export function ItemEditor({
   );
 }
 
-/** 時短パスの方針: 初期値は Multi Pass を使わない（Single Pass と開園前入園・並ぶで回る）。日ごとに「この日は使う」を選べる */
-function PassPanel({ plan, onDay, onAll }: { plan: Plan; onDay: (date: string, on: boolean) => void; onAll: (on: boolean) => void }) {
-  const singles = plan.days.flatMap((d) => d.items.filter((i) => i.method === "single").map((i) => ({ d, r: rideById(i.rideId) })));
+/** 値段の入力（1人分のドル）。打ち終わって離れたときに保存する */
+function PriceInput({ value, placeholder, onSave, label }: { value: number | undefined; placeholder: number; onSave: (v: number | null) => void; label: string }) {
+  const [text, setText] = useState(value !== undefined ? String(value) : "");
+  useEffect(() => setText(value !== undefined ? String(value) : ""), [value]);
+  const commit = (): void => {
+    const n = Number(text);
+    const next = text.trim() === "" ? null : Number.isFinite(n) && n > 0 && n < 1000 ? Math.round(n * 100) / 100 : (value ?? null);
+    if (next !== (value ?? null)) onSave(next);
+    else setText(value !== undefined ? String(value) : "");
+  };
+  return (
+    <label className="price-in">
+      $
+      <input
+        type="number"
+        inputMode="decimal"
+        min={1}
+        max={999}
+        value={text}
+        placeholder={String(placeholder)}
+        aria-label={label}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+        }}
+      />
+      <small>/人</small>
+    </label>
+  );
+}
+
+const VERDICT_LABEL: Record<Verdict, string> = { buy: "✅ 買い得", skip: "— 見送り", early: "⏰ 朝イチで乗るので不要" };
+
+function ValueLine({ v }: { v: PassValue }) {
+  return (
+    <span className={`pass-value v-${v.verdict}`}>
+      <strong>{VERDICT_LABEL[v.verdict]}</strong>
+      {v.verdict !== "early" && (
+        <>
+          {" "}
+          2人 ${v.price}
+          {!v.entered && "（例）"} ／ 並ぶ時間 {v.minutes > 0 ? `${hoursText(v.minutes)}減` : "ほぼ変わらない"}
+          {v.perHour !== null && ` ／ 1時間あたり $${Math.round(v.perHour)}`}
+        </>
+      )}
+    </span>
+  );
+}
+
+/**
+ * 時短パスの方針と損得: 日ごとに Multi Pass を使うか、乗り物ごとに Single Pass を買うかを、
+ * 2人分の値段・減る並ぶ時間・1時間あたりの値段で比べる（基準は2人で決める）
+ */
+function PassPanel({
+  plan,
+  onDay,
+  onAll,
+  onSingle,
+  onPrice,
+  onValuePerHour,
+  onAdvice,
+}: {
+  plan: Plan;
+  onDay: (date: string, on: boolean) => void;
+  onAll: (on: boolean) => void;
+  onSingle: (date: string, rideId: string, buy: boolean) => void;
+  onPrice: (kind: "multi" | "single", key: string, price: number | null) => void;
+  onValuePerHour: (v: number) => void;
+  onAdvice: () => void;
+}) {
+  const singles = singleValues(plan, rideById);
+  const buying = singles.filter((x) => x.item.method === "single");
   const mpDays = plan.days.filter((d) => d.multiPass).length;
+  const total = passTotals(plan, rideById);
+  const vph = valuePerHourOf(plan);
+  // 今の作戦どおりに買った場合の合計（2人分）
+  const nowPrice =
+    plan.days.filter((d) => d.multiPass).reduce((s, d) => s + (multiValue(plan, d.date, rideById)?.price ?? 0), 0) + buying.reduce((s, x) => s + x.value.price, 0);
   return (
     <div className="plan-day pass-panel">
-      <h4>🎟 時短パス</h4>
+      <h4>🎟 時短パスの損得</h4>
       <p className="note">
-        Multi Pass は使わず、<strong>Single Pass</strong>（対象の5本だけ）と<strong>朝イチ（開園前入園）</strong>・並ぶで回ります。朝イチで乗るものは Single Pass を買いません。並ぶものは、朝イチか夜に回すと待ちが短く済みます。
+        日ごとに <strong>Multi Pass</strong> を使うか、乗り物ごとに <strong>Single Pass</strong>（対象の5本だけ）を買うかを、2人分の値段と減る並ぶ時間で比べます。朝イチ（開園前入園）で乗るものは Single Pass を買いません。
       </p>
-      <p className="pass-sub">Multi Pass を使う日だけ ✓（例外。✓した日は、並ぶ予定の一部を Multi Pass の予約に替えます）</p>
+      <label className="vph">
+        基準: 2人で並ぶ時間を1時間減らすのに
+        <span>
+          $
+          <input
+            type="number"
+            inputMode="numeric"
+            min={1}
+            defaultValue={vph}
+            key={vph}
+            aria-label="1時間あたりいくらまで払うか（ドル）"
+            onBlur={(e) => {
+              const n = Number(e.target.value);
+              if (Number.isFinite(n) && n > 0 && n !== vph) onValuePerHour(Math.round(n));
+            }}
+          />
+          まで払う
+        </span>
+      </label>
+
+      <p className="pass-sub">Multi Pass（日ごと。✓ = 使う）</p>
       <ul className="pass-days">
         {plan.days.map((d) => {
-          const diff = multiPassDiff(plan, d.date, rideById);
+          const v = multiValue(plan, d.date, rideById);
           return (
             <li key={d.date}>
-              <label>
-                <input type="checkbox" checked={d.multiPass === true} onChange={(e) => onDay(d.date, e.target.checked)} />
-                {dayLabel(d.date)} {parkName(d.morningPark)}
-              </label>
-              {diff && (
-                <small className="pass-diff">
-                  {d.multiPass ? `使わないと 並ぶ時間が${hoursText(diff.minutes)}増える（2人で約$${diff.price}の節約）` : `使うと 並ぶ時間が${hoursText(diff.minutes)}減る（2人で約$${diff.price}）`}
-                </small>
-              )}
+              <div className="pass-row">
+                <label>
+                  <input type="checkbox" checked={d.multiPass === true} onChange={(e) => onDay(d.date, e.target.checked)} />
+                  {dayLabel(d.date)} {parkName(d.morningPark)}
+                </label>
+                <PriceInput value={plan.prices?.multi?.[d.date]} placeholder={MULTI_PASS_PRICE_EXAMPLE[d.morningPark]} label={`${dayLabel(d.date)}の Multi Pass の値段`} onSave={(x) => onPrice("multi", d.date, x)} />
+              </div>
+              {v && v.minutes > 0 && <ValueLine v={v} />}
             </li>
           );
         })}
       </ul>
-      <p className="pass-sum">
-        Single Pass を買う: <strong>{singles.length}本</strong>
-        {singles.length > 0 && `（${singles.map((x) => x.r?.nameJa ?? "").join("・")}）`} × 2人
-        {mpDays > 0 && (
-          <>
-            {" "}
-            ／ Multi Pass: <strong>{mpDays}日</strong> × 2人
-          </>
-        )}
-      </p>
-      <small className="note">並ぶ時間の差はアプリの目安です。値段は日によって変わります（2026年の例: Single Pass 1本1人 最大$25前後、Multi Pass 1人1日 $25〜$39）。買う前に公式アプリで確認してください。</small>
+
+      {singles.length > 0 && (
+        <>
+          <p className="pass-sub">Single Pass（乗り物ごと）</p>
+          <ul className="pass-days">
+            {singles.map((x) => (
+              <li key={`${x.date}:${x.ride.id}`}>
+                <div className="pass-row">
+                  <span className="pass-name">
+                    {dayLabel(x.date)} {x.ride.nameJa}
+                    <small>{x.item.method === "single" ? "（買う予定）" : x.item.method === "early" ? "（朝イチ）" : "（並ぶ予定）"}</small>
+                  </span>
+                  {x.item.method !== "early" && (
+                    <PriceInput
+                      value={plan.prices?.single?.[singleKey(x.date, x.ride.id)]}
+                      placeholder={SINGLE_PASS_PRICE_EXAMPLE[x.ride.id] ?? 20}
+                      label={`${x.ride.nameJa}の Single Pass の値段`}
+                      onSave={(p) => onPrice("single", singleKey(x.date, x.ride.id), p)}
+                    />
+                  )}
+                </div>
+                <ValueLine v={x.value} />
+                {x.item.method !== "early" && (
+                  <button className="mini" onClick={() => onSingle(x.date, x.ride.id, x.item.method !== "single")}>
+                    {x.item.method === "single" ? "買わずに並ぶにする" : "Single Pass を買うにする"}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      <div className="pass-sum">
+        <p>
+          今の作戦: Multi Pass <strong>{mpDays}日</strong>・Single Pass <strong>{buying.length}本</strong> ＝ 2人で約 <strong>${nowPrice}</strong>
+        </p>
+        <p>
+          おすすめどおり: Multi Pass {total.multiDays}日・Single Pass {total.singles}本 ＝ 2人で約 <strong>${total.price}</strong>（並ぶ時間 {total.minutes > 0 ? `${hoursText(total.minutes)}減` : "変わらない"}）
+        </p>
+        <button className="mini primary" onClick={onAdvice}>
+          おすすめどおりにする（組み直す）
+        </button>
+      </div>
+      <small className="note">
+        値段は日によって変わります。旅行の21日前（4/10ごろ）から公式アプリ「My Disney Experience」で見られるので、見たら1人分の値段を入れてください。入れるまでは2026年の例（Multi Pass 1人1日 MK$39・EP$32・HS$37・AK$25、Single Pass 1本$20〜25）で計算します（「（例）」と表示）。減る時間はアプリの待ち時間の目安から計算した概算です。
+      </small>
       {mpDays > 0 && (
         <button className="mini" onClick={() => onAll(false)}>
           すべての日で Multi Pass を使わない
