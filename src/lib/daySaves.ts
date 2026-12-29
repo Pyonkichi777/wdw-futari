@@ -58,15 +58,22 @@ export function targetDay(plan: Plan, save: DaySave): DayPlan | undefined {
 }
 
 /**
- * 保存した1日を、今そのパークに行く日に戻す（その日だけ入れ替える。日付はそのまま）。
- * 戻した日は手で並べた日として扱う（自動で並べ直さない）。そのパークの日がなければ null
+ * 保存した1日を戻す（その日だけ入れ替える。日付はそのまま）。戻す日 toDate を選ばなければ、今そのパークに行く日。
+ * 別のパークの日に戻したときは、その日のパーク（朝・夕方）も保存した内容にし、作戦全体を組み直してもそのパークのままになるよう固定する。
+ * 戻した日は手で並べた日として扱う（自動で並べ直さない）。戻す日がなければ null
  */
-export function restoreDay(plan: Plan, save: DaySave): { plan: Plan; date: string } | null {
-  const target = targetDay(plan, save);
+export function restoreDay(plan: Plan, save: DaySave, toDate?: string): { plan: Plan; date: string; parkChanged: boolean } | null {
+  const target = toDate ? plan.days.find((d) => d.date === toDate) : targetDay(plan, save);
   if (!target) return null;
   const { date: _d, ...saved } = save.day;
   const next: DayPlan = { ...saved, date: target.date, manualOrder: true };
-  return { plan: { ...plan, days: plan.days.map((d) => (d.date === target.date ? next : d)) }, date: target.date };
+  const parkChanged = target.morningPark !== save.park;
+  const fixedParks = parkChanged ? { ...(plan.fixedParks ?? {}), [target.date]: save.park } : plan.fixedParks;
+  return {
+    plan: { ...plan, ...(fixedParks ? { fixedParks } : {}), days: plan.days.map((d) => (d.date === target.date ? next : d)) },
+    date: target.date,
+    parkChanged,
+  };
 }
 
 /** その日の予定のうち、ほかの日にも入っているもの（rideId → 入っているほかの日付） */

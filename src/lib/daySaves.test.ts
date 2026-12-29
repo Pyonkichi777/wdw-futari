@@ -44,6 +44,21 @@ describe("1日（パーク）ごとの保存", () => {
     expect(restoreDay({ ...plan, days: plan.days.filter((x) => x.morningPark !== "MK") }, save())).toBeNull();
   });
 
+  it("戻す日を選べる: 別のパークの日に戻すと、その日のパークも変わり、作戦全体を組み直してもそのままになるよう固定", () => {
+    const ep = save({ park: "EP", name: "EP案", day: { date: "2027-05-01", morningPark: "EP", eveningPark: "EP", items: [{ rideId: "remy", slot: "early", method: "early" }, { rideId: "soarin", slot: "am", method: "standby" }] } });
+    const r = restoreDay(plan, ep, "2027-05-03")!;
+    expect(r.parkChanged).toBe(true);
+    const d = r.plan.days.find((x) => x.date === "2027-05-03")!;
+    expect(d).toMatchObject({ morningPark: "EP", eveningPark: "EP", manualOrder: true });
+    expect(d.items.map((i) => i.rideId)).toEqual(["remy", "soarin"]);
+    expect(r.plan.fixedParks).toEqual({ "2027-05-03": "EP" });
+    // 5/1 のエプコットはそのまま（レミーが2日に重なるので🟡で選ぶ）
+    expect(r.plan.days.find((x) => x.date === "2027-05-01")).toEqual(plan.days[0]);
+    expect(checkPlan(r.plan, [], rideById).some((w) => w.message.includes("レミー") && w.choices)).toBe(true);
+    // 同じパークの日に戻すときは固定しない
+    expect(restoreDay(plan, ep, "2027-05-01")!.plan.fixedParks).toBeUndefined();
+  });
+
   it("戻して別の日と同じ予定が重なったら🟡で、どの日に残すか選べる", () => {
     const r = restoreDay(plan, save())!.plan;
     expect([...duplicatesOf(r, "2027-05-02").keys()]).toEqual(["slinky-dog"]);

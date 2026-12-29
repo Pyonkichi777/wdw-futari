@@ -4442,3 +4442,12 @@ button.sched-tile:active .sched-icon { transform: scale(0.94); }
   display: flex;
   gap: 6px;
 }
+.ds-actions {
+  flex-wrap: wrap;
+}
+.ds-actions select {
+  max-width: 100%;
+  padding: 4px 6px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+}

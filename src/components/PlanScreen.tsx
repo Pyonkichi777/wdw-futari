@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointer
 import { LL_LONG, LL_SHORT, LL_VERIFIED_AT, llKind, type LlKind } from "../lib/lightningLane";
 import { llStatus } from "../lib/llLive";
 import { LlStatusNote } from "./LlStatusNote";
-import { newDaySaveId, restoreDay, targetDay, type DaySave } from "../lib/daySaves";
+import { newDaySaveId, restoreDay, type DaySave } from "../lib/daySaves";
 import { rideRanks } from "../lib/popularity";
 import { RIDES } from "../data/rides";
 import { DAY_LIMIT_MINUTES, TRANSPORT_LABEL, dayTimeline, hoursText, travel } from "../lib/timing";
@@ -316,7 +316,8 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
   const sel = plan.days.find((d) => d.date === selDate) ?? plan.days.find((d) => d.date === today) ?? plan.days[0]!;
   const selIndex = plan.days.indexOf(sel);
   const redDates = new Set(reds.flatMap((w) => (w.date ? [w.date] : [])));
-  const dayWarnings = warnings.filter((w) => w.date === sel.date || (!w.date && w.level === "red"));
+  // 2日以上にまたがる警告（同じ予定が2日に入っているなど）は、関係するどの日にも出す
+  const dayWarnings = warnings.filter((w) => w.date === sel.date || (w.choices?.some((c) => c.kind === "keepOn" && c.date === sel.date) ?? false) || (!w.date && w.level === "red"));
   const rsvLeft = bookingSteps(plan, rideById, hours)
     .flatMap((st) => st.tasks)
     .filter((t) => checks[t.id] === undefined && t.kind !== "singleOptional").length;
@@ -451,23 +452,25 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
               })
             }
             daySaves={daySaves.filter((s) => s.park === sel.morningPark)}
+            otherSaves={daySaves.filter((s) => s.park !== sel.morningPark)}
             me={me}
             onSaveDay={() => {
               const name = window.prompt(`${dayLabel(sel.date)}（${parkName(sel.morningPark)}）の作戦に名前を付けて保存します`, `${parkName(sel.morningPark)} ${new Date().toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}`);
               if (name === null) return;
               void onSaveDay({ id: newDaySaveId(), by: me, savedAt: Date.now(), name: name.trim() || parkName(sel.morningPark), park: sel.morningPark, day: sel });
             }}
-            onRestoreDay={(ds) => {
-              const target = targetDay(plan, ds);
-              if (!target) {
-                window.alert(`今の作戦には${parkName(ds.park)}の日がありません`);
-                return;
-              }
-              if (!window.confirm(`「${ds.name}」を${dayLabel(target.date)}（${parkName(ds.park)}）に戻します。この日の今の作戦は「戻す前の自動保存」として残します。よろしいですか？`)) return;
+            onRestoreDay={(ds, date) => {
+              const target = plan.days.find((d) => d.date === date);
+              if (!target) return;
+              const parkNote =
+                target.morningPark !== ds.park
+                  ? `\n${dayLabel(date)}は今${parkName(target.morningPark)}の日ですが、${parkName(ds.park)}の日に変わります（作戦全体を組み直しても${parkName(ds.park)}のまま）。`
+                  : "";
+              if (!window.confirm(`「${ds.name}」を${dayLabel(date)}に戻します。${parkNote}\nこの日の今の作戦は「戻す前の自動保存」として残します。よろしいですか？`)) return;
               // 戻す前のその日を自動で残す（間違えて戻しても元に戻せる）
-              void onSaveDay({ id: newDaySaveId(), by: me, savedAt: Date.now(), name: `戻す前の自動保存（${dayLabel(target.date)}）`, park: ds.park, day: target, auto: true });
-              save((p) => restoreDay(p, ds)?.plan ?? p);
-              setSelDate(target.date);
+              void onSaveDay({ id: newDaySaveId(), by: me, savedAt: Date.now(), name: `戻す前の自動保存（${dayLabel(date)}）`, park: target.morningPark, day: target, auto: true });
+              save((p) => restoreDay(p, ds, date)?.plan ?? p);
+              setSelDate(date);
             }}
             onDeleteDaySave={(id) => {
               if (window.confirm("この保存を消します。よろしいですか？")) void onDeleteDaySave(id);
@@ -918,6 +921,7 @@ function DayCard({
   onSaveDay,
   onRestoreDay,
   onDeleteDaySave,
+  otherSaves,
   onMove,
   onRemove,
   onZukan,
@@ -951,7 +955,9 @@ function DayCard({
   daySaves: readonly DaySave[];
   me: PersonId;
   onSaveDay: () => void;
-  onRestoreDay: (save: DaySave) => void;
+  onRestoreDay: (save: DaySave, date: string) => void;
+  /** ほかのパークの保存（この日に戻せる） */
+  otherSaves: readonly DaySave[];
   onDeleteDaySave: (id: string) => void;
   onMove: (id: string, to: { date: string; slot: Slot; method: Method }) => void;
   onRemove: (id: string) => void;
@@ -1064,32 +1070,14 @@ function DayCard({
             {sorting && <small>≡ を押したまま上下に動かすと、時刻もその場で変わります（▲▼でも動かせます）</small>}
           </div>
         )}
-        {daySaves.length > 0 && (
+        {daySaves.length + otherSaves.length > 0 && (
           <details className="day-saves">
             <summary>
-              📂 {parkName(day.morningPark)}の保存 {daySaves.length}件
+              📂 保存した日の作戦 {parkName(day.morningPark)} {daySaves.length}件{otherSaves.length > 0 ? `・ほかのパーク ${otherSaves.length}件` : ""}
             </summary>
             <ul>
-              {daySaves.map((ds) => (
-                <li key={ds.id}>
-                  <span className="ds-name">
-                    {ds.auto ? "🕘 " : "💾 "}
-                    {ds.name}
-                    <small>
-                      {ds.by === "toshi" ? "Toshi" : "妻"}・{new Date(ds.savedAt).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}・{ds.day.items.length}件
-                    </small>
-                  </span>
-                  <span className="ds-actions">
-                    <button className="mini" onClick={() => onRestoreDay(ds)}>
-                      この日に戻す
-                    </button>
-                    {(ds.by === me || ds.auto) && (
-                      <button className="mini danger" onClick={() => onDeleteDaySave(ds.id)}>
-                        消す
-                      </button>
-                    )}
-                  </span>
-                </li>
+              {[...daySaves, ...otherSaves].map((ds) => (
+                <DaySaveRow key={ds.id} save={ds} days={days} defaultDate={ds.park === day.morningPark ? day.date : (days.find((d) => d.morningPark === ds.park)?.date ?? day.date)} canDelete={ds.by === me || ds.auto === true} onRestore={(date) => onRestoreDay(ds, date)} onDelete={() => onDeleteDaySave(ds.id)} />
               ))}
             </ul>
           </details>
@@ -1205,6 +1193,39 @@ function DayCard({
       <DayMap day={day} rankOf={rankOf} />
       {day.items.length === 0 && <p className="empty">{isReserve ? "予備日です。取りこぼした乗り物の回収や、もう一度乗りたいものに使います。" : "まだ何も入っていません。"}</p>}
     </div>
+  );
+}
+
+/** 保存した1日の作戦: 戻す日を選んで戻す（初期値は今そのパークに行く日） */
+function DaySaveRow({ save: ds, days, defaultDate, canDelete, onRestore, onDelete }: { save: DaySave; days: readonly DayPlan[]; defaultDate: string; canDelete: boolean; onRestore: (date: string) => void; onDelete: () => void }) {
+  const [to, setTo] = useState(defaultDate);
+  return (
+    <li>
+      <span className="ds-name">
+        {ds.auto ? "🕘 " : "💾 "}
+        {parkName(ds.park)}「{ds.name}」
+        <small>
+          {ds.by === "toshi" ? "Toshi" : "妻"}・{new Date(ds.savedAt).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}・{ds.day.items.length}件
+        </small>
+      </span>
+      <span className="ds-actions">
+        <select value={to} onChange={(e) => setTo(e.target.value)} aria-label="戻す日">
+          {days.map((d) => (
+            <option key={d.date} value={d.date}>
+              {dayLabel(d.date)}（今は{parkName(d.morningPark)}）
+            </option>
+          ))}
+        </select>
+        <button className="mini" onClick={() => onRestore(to)}>
+          この日に戻す
+        </button>
+        {canDelete && (
+          <button className="mini danger" onClick={onDelete}>
+            消す
+          </button>
+        )}
+      </span>
+    </li>
   );
 }
 
