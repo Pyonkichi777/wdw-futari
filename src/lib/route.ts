@@ -18,15 +18,22 @@ export function orderByRoute(items: readonly PlanItem[]): PlanItem[] {
   for (const slot of SLOT_ORDER) {
     // 午前の枠に朝食があれば、その枠のいちばん初めに（食べてから回る）
     const inSlot = items.filter((i) => i.slot === slot);
+    // 開園直後に並ぶものは、午前のいちばん初め（朝食より先。開園直後がいちばん空く）
+    const opens = slot === "am" ? inSlot.filter((i) => i.when === "open") : [];
+    for (const o of opens) {
+      out.push(o);
+      here = pos(o.rideId) ?? here;
+    }
     const meals = slot === "am" ? inSlot.filter((i) => i.method === "meal") : [];
     for (const m of meals) {
       out.push(m);
       here = pos(m.rideId) ?? here;
     }
-    const rest = inSlot.filter((i) => !meals.includes(i));
+    const rest = inSlot.filter((i) => !meals.includes(i) && !opens.includes(i));
     // 夜の枠は、上演時刻の早い順（スターライト 19:45 → 花火 21:00 など）。道順より時刻を優先する
     if (slot === "night") {
-      const showAt = (i: PlanItem): string => rideById(i.rideId)?.showAt ?? "20:30";
+      // 夜に並ぶ乗り物は、夜のショーの前に
+      const showAt = (i: PlanItem): string => (i.when === "night" ? "00:00" : (rideById(i.rideId)?.showAt ?? "20:30"));
       rest.sort((a, b) => showAt(a).localeCompare(showAt(b)));
       for (const it of rest) {
         out.push(it);
@@ -63,7 +70,7 @@ export function orderByRoute(items: readonly PlanItem[]): PlanItem[] {
 export function routeDay(d: DayPlan): DayPlan {
   // 2人が並べ替えた日は、その並びのまま
   if (d.manualOrder) return d;
-  const movable = (i: PlanItem): boolean => (i.slot === "am" || i.slot === "pm") && i.method !== "show" && i.method !== "meal" && !i.pinned;
+  const movable = (i: PlanItem): boolean => (i.slot === "am" || i.slot === "pm") && i.method !== "show" && i.method !== "meal" && !i.pinned && !i.when;
   const flex = d.items.filter(movable);
   if (flex.length > 1) {
     const early = d.items.filter((i) => i.slot === "early");

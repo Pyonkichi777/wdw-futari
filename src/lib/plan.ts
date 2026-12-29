@@ -24,7 +24,12 @@ export interface PlanItem {
   forced?: true;
   /** 2人が手で決めた始める時刻（"HH:MM"）。自動の時刻より優先（取れた予約の時刻があればそちらが優先）。組み直すと消える */
   startAt?: string;
+  /** 並ぶ時間帯（Multi Pass を使わない日の人気の乗り物）: open = 開園直後（午前のいちばん初め）、night = 夜（夕食の後・夜のショーの前） */
+  when?: StandbyWhen;
 }
+
+export type StandbyWhen = "open" | "night";
+export const WHEN_LABEL: Record<StandbyWhen, string> = { open: "開園直後に並ぶ", night: "夜に並ぶ" };
 
 export interface DayPlan {
   /** "2027-05-01" */
@@ -195,6 +200,24 @@ function placeParkDay(day: DayPlan, pool: Entry[], placed: Set<string>, opts: { 
     .filter((e) => isRideKind(e.ride) && e.ride.earlyEntry && e.rank !== "B")
     .sort((a, b) => RANK_WEIGHT[b.rank] - RANK_WEIGHT[a.rank] || earlyScore(b.ride) - earlyScore(a.ride) || a.order - b.order)[0];
   if (early) put(early, "early", "early");
+
+  // Multi Pass を使わない日: 朝イチの次に人気の乗り物（S→A、人気グループ★を先に）を「開園直後に並ぶ」、もう1本を「夜に並ぶ」
+  // 待ちが短い時間帯に人気のものを集め、Multi Pass がなくても待ち時間を減らす
+  if (day.multiPass !== true) {
+    const popular = inPark
+      .filter((e) => !placed.has(e.ride.id) && e.ride.kind === "ride" && e.ride.lightningLane === "multi" && e.rank !== "B")
+      .sort((a, b) => RANK_WEIGHT[b.rank] - RANK_WEIGHT[a.rank] || (a.ride.multiPassTier ?? 9) - (b.ride.multiPassTier ?? 9) || a.order - b.order);
+    const [first, second] = popular;
+    if (first) {
+      day.items.push({ rideId: first.ride.id, slot: "am", method: first.ride.singleRider ? "singleRider" : "standby", when: "open" });
+      placed.add(first.ride.id);
+    }
+    // 夜は、夕方に別のパークへ行かない日だけ
+    if (second && day.eveningPark === day.morningPark) {
+      day.items.push({ rideId: second.ride.id, slot: "night", method: second.ride.singleRider ? "singleRider" : "standby", when: "night" });
+      placed.add(second.ride.id);
+    }
+  }
 
   let singles = 0;
   let multiTier1 = 0;
@@ -373,7 +396,10 @@ export function moveItem(plan: Plan, rideId: string, to: { date: string; slot: S
   const { pinned: wasPinned, ...base } = found ?? { pinned: undefined };
   // 手で午前／午後を選んだら固定。そうでなければ、同じ枠にとどまるときだけ固定を引き継ぐ
   const pin = (to.slot === "am" || to.slot === "pm") && (opts.pin === true || (wasPinned === true && found?.slot === to.slot));
-  const item: PlanItem = { ...base, rideId, slot: to.slot, method: to.method, ...(pin ? { pinned: true as const } : {}) };
+  // 時間の枠や乗り方を変えたら「並ぶ時間帯」は外す
+  const { when: oldWhen, ...rest0 } = base as PlanItem;
+  const keepWhen = oldWhen !== undefined && found?.slot === to.slot && (to.method === "standby" || to.method === "singleRider") ? { when: oldWhen } : {};
+  const item: PlanItem = { ...rest0, rideId, slot: to.slot, method: to.method, ...keepWhen, ...(pin ? { pinned: true as const } : {}) };
   const excluded = (plan.excluded ?? []).filter((e) => e.rideId !== rideId);
   return { ...withExcluded(plan, excluded), days: days.map((d) => (d.date === to.date ? { ...d, items: sortItems([...d.items, item]) } : d)) };
 }
@@ -430,9 +456,12 @@ export function setDayMultiPass(plan: Plan, date: string, on: boolean, rideById:
         if (pre < MULTI_PREBOOK && (!tier1(r) || t1 === 0)) {
           pre += 1;
           if (tier1(r)) t1 += 1;
-          return { ...i, method: "multi" };
+          const { when: _w, ...x } = i;
+          return { ...x, method: "multi" };
         }
-        return i.method === "singleRider" ? i : { ...i, method: "multiExtra" };
+        if (i.method === "singleRider") return i;
+        const { when: _w, ...x } = i;
+        return { ...x, method: "multiExtra" };
       });
       return { ...base, items, multiPass: true };
     }),
@@ -473,7 +502,7 @@ export function reorderDay(day: DayPlan, rideId: string, to: number): DayPlan {
         : next
           ? (before[next.slot] ?? next.slot)
           : cur.slot;
-  const { pinned: _p, ...base } = cur;
+  const { pinned: _p, when: _w, ...base } = cur;
   const moved: PlanItem = { ...base, slot, ...(cur.method === "early" && slot !== "early" ? { method: "standby" as const } : {}) };
   const items = [...rest.slice(0, at), moved, ...rest.slice(at)];
   return { ...day, items, manualOrder: true };
@@ -647,6 +676,7 @@ export function parsePlan(data: unknown): Plan {
                   ...(isBuffer(it.buffer) ? { buffer: it.buffer } : {}),
                   ...(it.forced === true ? { forced: true as const } : {}),
                   ...(isHm(it.startAt) ? { startAt: it.startAt } : {}),
+                  ...(it.when === "open" || it.when === "night" ? { when: it.when } : {}),
                 },
               ];
             })

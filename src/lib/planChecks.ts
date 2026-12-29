@@ -92,7 +92,7 @@ export function checkPlan(plan: Plan, consensus: readonly ConsensusItem[], rideB
       }
       if (rideRank(consensus, i.rideId) === "S" && i.method === "standby" && r.lightningLane !== "none") {
         if (d.multiPass === true || r.lightningLane === "single") out.push({ level: "yellow", date: d.date, message: `${day}: Sの「${r.nameJa}」がふつうに並ぶだけになっています（時短パスを検討）` });
-        else if (i.slot !== "early" && i.slot !== "night")
+        else if (i.slot !== "early" && i.slot !== "night" && !i.when)
           out.push({ level: "yellow", date: d.date, message: `${day}: Sの「${r.nameJa}」を混む時間帯に並ぶ予定です。朝イチ（開園前入園）か夜（夜のショーの最中・閉園前）に回すと待ちが短く済みます` });
       }
     }
