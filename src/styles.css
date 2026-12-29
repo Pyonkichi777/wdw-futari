@@ -4237,3 +4237,14 @@ button.sched-tile:active .sched-icon { transform: scale(0.94); }
   font-size: 0.78rem;
   color: var(--muted);
 }
+.fix.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.sheet-early.on {
+  margin: 8px 0;
+  font-size: 0.85rem;
+  font-weight: 700;
+}

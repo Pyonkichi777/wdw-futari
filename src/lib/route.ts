@@ -1,7 +1,8 @@
 import { COORDS } from "../data/coords";
 import { rideById } from "../data/rides";
 import { distanceKm } from "./location";
-import { SLOT_ORDER, type DayPlan, type Plan, type PlanItem } from "./plan";
+import type { ConsensusItem, Rank, Ride } from "../types";
+import { SLOT_ORDER, placeParkDay, type DayPlan, type Entry, type Plan, type PlanItem } from "./plan";
 
 const pos = (id: string): { lat: number; lng: number } | null => {
   const c = COORDS[id];
@@ -98,4 +99,46 @@ export function walkKm(items: readonly PlanItem[], parkOf: (id: string) => strin
     prev = { ...p, park };
   }
   return total;
+}
+
+const RANK_SORT: Record<Rank, number> = { S: 0, A: 1, B: 2 };
+
+/**
+ * その日だけを組み直す（入っている予定は減らさない）。朝イチ（2人が決めたものを優先）→ 開園直後・夜に並ぶ → Single Pass・Multi Pass・並ぶ、
+ * の順に乗り方と時間の枠を決め直し、近い順に並べる。手で並べた順は外す。
+ * 食事・夕方からの別のパークの予定はそのまま。お土産・余裕・自分で決めた時刻・手で入れた印は引き継ぐ
+ */
+export function rebuildDay(plan: Plan, date: string, consensus: readonly ConsensusItem[], rideById: (id: string) => Ride | undefined): Plan {
+  const day = plan.days.find((d) => d.date === date);
+  if (!day) return plan;
+  const keep = day.items.filter((i) => {
+    const r = rideById(i.rideId);
+    return !r || i.method === "meal" || r.kind === "dining" || r.park !== day.morningPark;
+  });
+  const order = (id: string): number => {
+    const k = consensus.findIndex((c) => c.rideId === id);
+    return k < 0 ? 999 : k;
+  };
+  const rank = (id: string): Rank => consensus.find((c) => c.rideId === id)?.rank ?? "B";
+  const pool: Entry[] = day.items
+    .filter((i) => !keep.includes(i))
+    .flatMap((i): Entry[] => {
+      const r = rideById(i.rideId);
+      return r ? [{ ride: r, rank: rank(i.rideId), order: order(i.rideId) }] : [];
+    })
+    .sort((a, b) => RANK_SORT[a.rank] - RANK_SORT[b.rank] || a.order - b.order);
+  const { manualOrder: _m, items: _i, ...base } = day;
+  const fresh: DayPlan = { ...base, items: [] };
+  placeParkDay(fresh, pool, new Set(), { allowB: true, noLimit: true, ...(plan.earlyPick ? { earlyPick: plan.earlyPick } : {}) });
+  const orig = new Map(day.items.map((i) => [i.rideId, i]));
+  const placedIds = new Set(fresh.items.map((i) => i.rideId));
+  const rebuilt = fresh.items.map((i): PlanItem => {
+    const o = orig.get(i.rideId);
+    if (!o) return i;
+    const { slot: _s, method: _me, when: _w, pinned: _p, ...extra } = o;
+    return { ...extra, ...i };
+  });
+  const leftovers = pool.flatMap((e) => (placedIds.has(e.ride.id) ? [] : (orig.get(e.ride.id) ?? [])));
+  const next = routeDay({ ...base, items: [...rebuilt, ...keep, ...leftovers] });
+  return { ...plan, days: plan.days.map((d) => (d.date === date ? next : d)) };
 }

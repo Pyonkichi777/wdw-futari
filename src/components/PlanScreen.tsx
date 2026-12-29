@@ -3,6 +3,7 @@ import { LL_LONG, LL_SHORT, LL_VERIFIED_AT, llKind, type LlKind } from "../lib/l
 import { RIDES } from "../data/rides";
 import { DAY_LIMIT_MINUTES, TRANSPORT_LABEL, dayTimeline, hoursText, travel } from "../lib/timing";
 import { multiPassDiff } from "../lib/passCompare";
+import type { Fix } from "../lib/planFixes";
 import { WhereNow, todayInOrlando } from "./WhereNow";
 import { REST_AWAY_OPTIONS, REST_FROM_OPTIONS, SHORT_STAY_MINUTES, canRestIndoor, restOf, withTiming, type RestSetting } from "../lib/rest";
 import { PARKS, parkName } from "../data/parks";
@@ -30,6 +31,7 @@ import {
   restByDate,
   multiPassByDate,
   setDayMultiPass,
+  setEarlyPick,
   setAllMultiPass,
   reorderDay,
   reorderItem,
@@ -58,7 +60,7 @@ import { SnapshotPanel } from "./SnapshotPanel";
 import { PlanTextPanel } from "./PlanTextPanel";
 import { CROWD_ICON, CROWD_LABEL, CROWD_SOURCE, crowdInfo, type CrowdFeed } from "../lib/crowd";
 import { applyFix, excludeAllLow, skipUnplaced } from "../lib/planFixes";
-import { optimizePlan, routeDay } from "../lib/route";
+import { optimizePlan, routeDay, rebuildDay } from "../lib/route";
 import { bookingSteps, daysUntil, isHardToBook, llDayDifficulty } from "../lib/reservations";
 import { voteLabel, type AllVotes } from "../lib/consensus";
 import { fixedTimesFor, type Checks } from "../lib/checks";
@@ -163,6 +165,7 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
       ...(base.fixedParks ? { fixedParks: base.fixedParks } : {}),
       rest: restByDate(base),
       multiPass: multiPassByDate(base),
+      ...(base.earlyPick ? { earlyPick: base.earlyPick } : {}),
     });
     // 図鑑から手で入れたものは、組み直しても同じ日・時間・乗り方に戻す
     const kept = keepForced(cur, { ...p, days: p.days.map(routeDay) });
@@ -313,8 +316,11 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
     setSelDate(iso);
     requestAnimationFrame(() => document.getElementById("plan-views")?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
-  const fixOne = (w: PlanWarning): void => {
-    if (w.fix) save((p) => applyFix(p, w.fix!));
+  const fixOne = (w: PlanWarning, choice?: Fix): void => {
+    const f = choice ?? w.fix;
+    if (!f) return;
+    // 朝イチを選んだら、その日を自動で組み直す（乗り方・時間の枠・並び）
+    save((p) => (f.kind === "earlyPick" ? rebuildDay(applyFix(p, f), f.date, items, rideById) : applyFix(p, f)));
   };
 
   return (
@@ -425,6 +431,19 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
             onRest={(r) => save((p) => setDayRest(p, sel.date, r))}
             onReorder={(id, to) => save((p) => reorderItem(p, sel.date, id, to))}
             onAutoOrder={() => save((p) => autoOrder(p, sel.date))}
+            earlyPickId={plan.earlyPick?.[sel.morningPark]}
+            onEarlyPick={(id) =>
+              save((p) => {
+                const next = setEarlyPick(p, sel.date, id, sel.morningPark);
+                // ほかに朝イチがなければ、そのまま組み直す。あれば🔴でどちらにするか選ぶ（選ぶと組み直す）
+                const others = sel.items.filter((i) => i.rideId !== id && (i.method === "early" || i.slot === "early")).length;
+                return others === 0 ? rebuildDay(next, sel.date, items, rideById) : next;
+              })
+            }
+            onRebuildDay={() => {
+              if (window.confirm(`${dayLabel(sel.date)}の予定の乗り方・時間の枠・並びを組み直します（予定は減らしません。食事・自分で決めた時刻・お土産・余裕はそのまま）。よろしいですか？`))
+                save((p) => rebuildDay(p, sel.date, items, rideById));
+            }}
             onMove={(id, to) => {
               // 午前／午後を手で変えたものは固定（自動の「近い順」で入れ替えない）
               const cur = sel.items.find((i) => i.rideId === id);
@@ -761,13 +780,21 @@ function RestPicker({ day, onChange }: { day: DayPlan; onChange: (r: RestSetting
 }
 
 /** 自動チェックの🔴🟡と「この提案で直す」（日程ではその日の分、調整では全部） */
-function WarningList({ warnings, onFix, bare = false }: { warnings: readonly PlanWarning[]; onFix: (w: PlanWarning) => void; bare?: boolean }) {
+function WarningList({ warnings, onFix, bare = false }: { warnings: readonly PlanWarning[]; onFix: (w: PlanWarning, choice?: Fix) => void; bare?: boolean }) {
   const list = (
     <ul>
       {warnings.map((w, i) => (
         <li key={i} className={`w-${w.level}`}>
           {w.level === "red" ? "🔴" : "🟡"} {w.message}
-          {w.fix && (
+          {w.choices ? (
+            <div className="fix choices">
+              {w.choices.map((c) => (
+                <button key={c.text} className="mini" onClick={() => onFix(w, c)}>
+                  {c.text}
+                </button>
+              ))}
+            </div>
+          ) : w.fix && (
             <div className="fix">
               <span>💡 おすすめ: {w.fix.text}</span>
               <button className="mini" onClick={() => onFix(w)}>
@@ -837,6 +864,9 @@ function DayCard({
   onRest,
   onReorder,
   onAutoOrder,
+  earlyPickId,
+  onEarlyPick,
+  onRebuildDay,
   onMove,
   onRemove,
   onZukan,
@@ -862,6 +892,10 @@ function DayCard({
   onRest: (r: RestSetting) => void;
   onReorder: (id: string, to: number) => void;
   onAutoOrder: () => void;
+  /** この日のパークで2人が決めた朝イチ */
+  earlyPickId: string | undefined;
+  onEarlyPick: (rideId: string) => void;
+  onRebuildDay: () => void;
   onMove: (id: string, to: { date: string; slot: Slot; method: Method }) => void;
   onRemove: (id: string) => void;
   onZukan: (rideId: string, anchor: string) => void;
@@ -956,6 +990,9 @@ function DayCard({
         <RestPicker day={day} onChange={onRest} />
         {day.items.length > 1 && (
           <div className="sort-bar">
+            <button className="mini" onClick={onRebuildDay}>
+              🔄 この日を組み直す
+            </button>
             <button className={sorting ? "mini on" : "mini"} onClick={() => setSorting(!sorting)} aria-pressed={sorting}>
               {sorting ? "✓ 並べ替えを終える" : "↕ 並べ替え"}
             </button>
@@ -1021,6 +1058,18 @@ function DayCard({
                   onEdit(null);
                   onZukan(r.id, `pi-${day.date}-${r.id}`);
                 }}
+                early={
+                  r.kind === "ride" && r.earlyEntry && r.park === day.morningPark
+                    ? {
+                        on: it.method === "early" && earlyPickId === r.id,
+                        isEarly: it.method === "early",
+                        set: () => {
+                          onEarlyPick(r.id);
+                          onEdit(null);
+                        },
+                      }
+                    : null
+                }
                 restAfter={(() => {
                   const cur = restOf(day);
                   const isLast = day.items[day.items.length - 1]?.rideId === r.id;
@@ -1382,6 +1431,7 @@ function ItemSheet({
   onShop,
   onZukan,
   restAfter,
+  early,
   multiPass,
   children,
 }: {
@@ -1403,6 +1453,8 @@ function ItemSheet({
   restAfter: { on: boolean; label: string; toggle: () => void } | null;
   /** その日は Multi Pass を使う */
   multiPass: boolean;
+  /** 朝イチ（開園前入園）にできる乗り物のとき: on = 2人が朝イチに決めたもの */
+  early: { on: boolean; isEarly: boolean; set: () => void } | null;
   children: ReactNode;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -1484,6 +1536,14 @@ function ItemSheet({
             </select>
           </label>
         </div>
+        {early &&
+          (early.on ? (
+            <p className="sheet-early on">⏰ このパークの朝イチに決めています（組み直してもこれを朝イチに）</p>
+          ) : (
+            <button className="sheet-rest sheet-early" onClick={early.set}>
+              {early.isEarly ? "⏰ 朝イチをこれに決める（組み直しても変えない）" : "⏰ この日の朝イチ（開園前入園）にする"}
+            </button>
+          ))}
         {restAfter && (
           <button className={restAfter.on ? "sheet-rest on" : "sheet-rest"} onClick={restAfter.toggle}>
             {restAfter.on ? "✓ この予定の後に休む（押すと自動に戻す）" : restAfter.label}
