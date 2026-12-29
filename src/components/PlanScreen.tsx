@@ -596,127 +596,129 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
 
       {view === "tune" && (
         <>
-          <div className="plan-day rebuild-all" id="plan-rebuild">
-            <button className="primary" onClick={confirmRebuild}>
-              🔄 作戦を組み直す
-            </button>
-            <small className="note">
-              合意リストを変えたときなどに、作戦全体（日割り・乗り方・時刻・事前の予約）を自動で作り直します。手で直したところは元に戻るので、先に
-              <button
-                className="linkish"
-                onClick={() => {
-                  const el = document.getElementById("plan-save");
-                  if (el instanceof HTMLDetailsElement) el.open = true;
-                  el?.scrollIntoView({ behavior: "smooth", block: "start" });
-                }}
-              >
-                💾 作戦の保存
+          <TuneGroup id="build" title="🔄 作戦を組む" sub="組み直す・本命パーク・余裕・外したもの" defaultOpen>
+            <div className="plan-day rebuild-all" id="plan-rebuild">
+              <button className="primary" onClick={confirmRebuild}>
+                🔄 作戦を組み直す
               </button>
-              をしておくと戻せます。1つずつ入れたいときは「📅 日程」の「📦 まだどの日にも入っていない」から入れられます。
-            </small>
-          </div>
-
-          <details className="plan-day focus-panel" id="plan-focus">
-            <summary>
-              <strong>⭐ 本命パークの優先順位と混雑予想</strong>
-              <span className="note">{focusParks.length > 0 ? focusParks.map((p, i) => `${i + 1}.${PARK_SHORT[p]}`).join(" ") : "未設定"}</span>
-            </summary>
-            <FocusPicker value={focusParks} onChange={setFocusParks} plan={plan} crowd={crowd} fixed={plan.fixedParks ?? {}} onPick={pickPark} onClearFixed={clearFixed} />
-            <p className="note">優先順位を変えると、その場で作戦全体（日割り・乗り方・時刻・事前の予約）を組み直し、2人で共有します。手で直したところは元に戻ります（外したもの・予約のチェックは残ります）。</p>
-          </details>
-
-          <SnapshotPanel
-            me={me}
-            list={snapshots}
-            plan={plan}
-            onSave={(name, replace) => onSaveSnapshot({ id: newSnapshotId(), by: me, savedAt: Date.now(), name, plan: { ...plan, updatedBy: me, updatedAt: Date.now() } }, replace)}
-            onDelete={onDeleteSnapshot}
-            onRestore={(snap) => save(() => snap.plan)}
-          />
-
-          <PlanTextPanel plan={plan} checks={checks} hours={hours} />
-
-          <PassPanel
-            plan={plan}
-            onDay={(date, on) => save((p) => setDayMultiPass(p, date, on, rideById))}
-            onAll={(on) => {
-              if (window.confirm(on ? "すべての日で Multi Pass を使うようにします。並ぶ予定の一部が Multi Pass に替わります。よろしいですか？" : "すべての日で Multi Pass を使わないようにします。Multi Pass の予定は、1人乗り専用の列か並ぶに替わります。よろしいですか？"))
-                save((p) => setAllMultiPass(p, on, rideById));
-            }}
-            onSingle={(date, id, buy) =>
-              save((p) => {
-                const skip = new Set(p.skipSingle ?? []);
-                if (buy) skip.delete(id);
-                else skip.add(id);
-                const { skipSingle: _s, ...rest } = p;
-                return rebuildDay(skip.size > 0 ? { ...rest, skipSingle: [...skip] } : rest, date, items, rideById);
-              })
-            }
-            onPrice={(kind, key, price) => save((p) => setPassPrice(p, kind, key, price))}
-            onValuePerHour={(v) => save((p) => ({ ...p, valuePerHour: v }))}
-            onAdvice={() => {
-              if (window.confirm("損得の判定どおりに、Multi Pass を使う日と Single Pass を買う乗り物を決め、すべての日を組み直します（予定は減らしません）。よろしいですか？")) save((p) => applyPassAdvice(p, items, rideById));
-            }}
-          />
-
-          <div className="plan-day buffer-all">
-            <label>
-              ⏳ 予定と予定の間の余裕を、すべての予定でまとめて
-              <select
-                value=""
-                onChange={(e) => {
-                  const m = Number(e.target.value);
-                  if (m && window.confirm(`すべての予定の後の余裕を${m}分にします（予定ごとに変えたものも上書き）。よろしいですか？`)) save((p) => setBufferAll(p, m));
-                }}
-              >
-                <option value="">選ぶ…</option>
-                {BUFFER_OPTIONS.map((m) => (
-                  <option key={m} value={m}>
-                    {m}分
-                  </option>
-                ))}
-              </select>
-            </label>
-            <small className="note">予定を押して出る板で、1つずつ変えることもできます（5〜120分）。15分以上にすると、そこでトイレ・休憩もとれるとみなします。</small>
-          </div>
-
-          {lowIds().size > 0 && (
-            <div className="low-bar">
-              <span>
-                💤 2人とも「どちらでも」が <strong>{lowIds().size}件</strong> 入っています（優先度低）
-              </span>
-              <button className="mini" onClick={() => removeLow()}>
-                全部の日からまとめて外す
-              </button>
+              <Info>
+                合意リストを変えたときなどに、作戦全体（日割り・乗り方・時刻・事前の予約）を自動で作り直します。手で直したところは元に戻るので、先に
+                <button
+                  className="linkish"
+                  onClick={() => {
+                    const el = document.getElementById("plan-save");
+                    // 閉じた箱の中にあれば、外側から開く
+                    for (let d = el?.parentElement?.closest("details") ?? null; d; d = d.parentElement?.closest("details") ?? null) d.open = true;
+                    if (el instanceof HTMLDetailsElement) el.open = true;
+                    el?.scrollIntoView({ behavior: "smooth", block: "start" });
+                  }}
+                >
+                  💾 作戦の保存
+                </button>
+                をしておくと戻せます。1つずつ入れたいときは「📅 日程」の「📦 まだどの日にも入っていない」から入れられます。
+              </Info>
             </div>
-          )}
-          {plan.dropLow && (
-            <div className="low-bar off">
-              <span>💤 「2人ともどちらでも」は外したままにする設定です（作り直しても、優先順位を変えても入りません）。戻したいものは「🗑 外したもの」から1つずつ戻せます</span>
+            <details className="plan-day focus-panel" id="plan-focus">
+              <summary>
+                <strong>⭐ 本命パークの優先順位と混雑予想</strong>
+                <span className="note">{focusParks.length > 0 ? focusParks.map((p, i) => `${i + 1}.${PARK_SHORT[p]}`).join(" ") : "未設定"}</span>
+              </summary>
+              <FocusPicker value={focusParks} onChange={setFocusParks} plan={plan} crowd={crowd} fixed={plan.fixedParks ?? {}} onPick={pickPark} onClearFixed={clearFixed} />
+              <Info>優先順位を変えると、その場で作戦全体（日割り・乗り方・時刻・事前の予約）を組み直し、2人で共有します。手で直したところは元に戻ります（外したもの・予約のチェックは残ります）。</Info>
+            </details>
+            <div className="plan-day buffer-all">
+              <label>
+                ⏳ 予定と予定の間の余裕を、すべての予定でまとめて
+                <select
+                  value=""
+                  onChange={(e) => {
+                    const m = Number(e.target.value);
+                    if (m && window.confirm(`すべての予定の後の余裕を${m}分にします（予定ごとに変えたものも上書き）。よろしいですか？`)) save((p) => setBufferAll(p, m));
+                  }}
+                >
+                  <option value="">選ぶ…</option>
+                  {BUFFER_OPTIONS.map((m) => (
+                    <option key={m} value={m}>
+                      {m}分
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <Info>予定を押して出る板で、1つずつ変えることもできます（5〜120分）。15分以上にすると、そこでトイレ・休憩もとれるとみなします。</Info>
             </div>
-          )}
-
-          <div id="plan-check" className={reds.length > 0 ? "plan-check bad" : "plan-check ok"}>
-            <p className="plan-check-title">
+            {lowIds().size > 0 && (
+              <div className="low-bar">
+                <span>
+                  💤 2人とも「どちらでも」が <strong>{lowIds().size}件</strong> 入っています（優先度低）
+                </span>
+                <button className="mini" onClick={() => removeLow()}>
+                  全部の日からまとめて外す
+                </button>
+              </div>
+            )}
+            {plan.dropLow && (
+              <div className="low-bar off">
+                <span>💤 「2人ともどちらでも」は外したままにする設定です（作り直しても、優先順位を変えても入りません）。戻したいものは「🗑 外したもの」から1つずつ戻せます</span>
+              </div>
+            )}
+            <ExcludedList plan={plan} rankOf={rankOf} onRestore={(ids) =>
+                save((p) => {
+                  const restored = ids.reduce((acc, id) => restoreItem(acc, id, (x) => rideById(x)?.park), p);
+                  // 自分で戻した「どちらでも」は、作り直しても外さない
+                  const back = ids.filter(isLow);
+                  return back.length > 0 ? withKept(restored, [...new Set([...(restored.keptLow ?? []), ...back])]) : restored;
+                })
+              } />
+          </TuneGroup>
+          <TuneGroup id="pass" title="🎟 時短パス" sub="Multi Pass・Single Pass の損得と値段">
+            <PassPanel
+              plan={plan}
+              onDay={(date, on) => save((p) => setDayMultiPass(p, date, on, rideById))}
+              onAll={(on) => {
+                if (window.confirm(on ? "すべての日で Multi Pass を使うようにします。並ぶ予定の一部が Multi Pass に替わります。よろしいですか？" : "すべての日で Multi Pass を使わないようにします。Multi Pass の予定は、1人乗り専用の列か並ぶに替わります。よろしいですか？"))
+                  save((p) => setAllMultiPass(p, on, rideById));
+              }}
+              onSingle={(date, id, buy) =>
+                save((p) => {
+                  const skip = new Set(p.skipSingle ?? []);
+                  if (buy) skip.delete(id);
+                  else skip.add(id);
+                  const { skipSingle: _s, ...rest } = p;
+                  return rebuildDay(skip.size > 0 ? { ...rest, skipSingle: [...skip] } : rest, date, items, rideById);
+                })
+              }
+              onPrice={(kind, key, price) => save((p) => setPassPrice(p, kind, key, price))}
+              onValuePerHour={(v) => save((p) => ({ ...p, valuePerHour: v }))}
+              onAdvice={() => {
+                if (window.confirm("損得の判定どおりに、Multi Pass を使う日と Single Pass を買う乗り物を決め、すべての日を組み直します（予定は減らしません）。よろしいですか？")) save((p) => applyPassAdvice(p, items, rideById));
+              }}
+            />
+          </TuneGroup>
+          <TuneGroup id="save" title="💾 保存" sub="5日分の作戦の保存（1日ごとの保存は「📅 日程」の「⚙ この日の設定」から）">
+            <SnapshotPanel
+              me={me}
+              list={snapshots}
+              plan={plan}
+              onSave={(name, replace) => onSaveSnapshot({ id: newSnapshotId(), by: me, savedAt: Date.now(), name, plan: { ...plan, updatedBy: me, updatedAt: Date.now() } }, replace)}
+              onDelete={onDeleteSnapshot}
+              onRestore={(snap) => save(() => snap.plan)}
+            />
+          </TuneGroup>
+          <TuneGroup id="share" title="📤 共有" sub="作戦を文字で控える（電波がないとき用）">
+            <PlanTextPanel plan={plan} checks={checks} hours={hours} />
+          </TuneGroup>
+          <details id="plan-check" className={reds.length > 0 ? "plan-check bad" : "plan-check ok"}>
+            <summary className="plan-check-title">
               {reds.length > 0 ? `🔴 直すところが${reds.length}件あります` : "✅ 自動チェックで見つかった🔴はありません（時刻は目安。営業時間・上演時刻の確定はまだ）"}
               {yellows > 0 && `　🟡 注意 ${yellows}件`}
-            </p>
+            </summary>
             <WarningList warnings={warnings} onFix={fixOne} bare />
             {fixableReds > 1 && (
               <button className="mini fix-all" onClick={() => save((p) => fixAllReds(p, items, rideById))}>
                 💡 おすすめどおりに🔴をまとめて直す（{fixableReds}件）
               </button>
             )}
-          </div>
-
-          <ExcludedList plan={plan} rankOf={rankOf} onRestore={(ids) =>
-              save((p) => {
-                const restored = ids.reduce((acc, id) => restoreItem(acc, id, (x) => rideById(x)?.park), p);
-                // 自分で戻した「どちらでも」は、作り直しても外さない
-                const back = ids.filter(isLow);
-                return back.length > 0 ? withKept(restored, [...new Set([...(restored.keptLow ?? []), ...back])]) : restored;
-              })
-            } />
+          </details>
         </>
       )}
     </section>
@@ -1277,6 +1279,44 @@ function DayCard({
   );
 }
 
+/** 長い説明は ⓘ を押すと出す（画面には数字と結論だけ） */
+function Info({ children }: { children: ReactNode }) {
+  return (
+    <details className="info-tip">
+      <summary aria-label="説明を見る">ⓘ 説明</summary>
+      <div className="note">{children}</div>
+    </details>
+  );
+}
+
+/** 「⚙ 調整」の箱（開け閉めを端末に覚える） */
+function TuneGroup({ id, title, sub, defaultOpen = false, children }: { id: string; title: string; sub: string; defaultOpen?: boolean; children: ReactNode }) {
+  const key = `wdw-futari:tune-${id}`;
+  const [open, setOpen] = useState(() => {
+    const v = readStored(key);
+    return v === null ? defaultOpen : v === "1";
+  });
+  return (
+    <details
+      className="tune-group"
+      open={open}
+      onToggle={(e) => {
+        const o = (e.currentTarget as HTMLDetailsElement).open;
+        if (o !== open) {
+          setOpen(o);
+          writeStored(key, o ? "1" : "0");
+        }
+      }}
+    >
+      <summary>
+        <strong>{title}</strong>
+        <small>{sub}</small>
+      </summary>
+      <div className="tune-body">{children}</div>
+    </details>
+  );
+}
+
 /** 下から出る板（予定の板と同じ見た目）。Esc・外側を押すと閉じる */
 function BottomSheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -1665,19 +1705,15 @@ function ItemLine({
         </span>
         <span className="pl-tags">
           <span className={`pl-method m-${item.method}`}>{item.when ? `${item.method === "singleRider" ? "1人乗り列・" : ""}${WHEN_LABEL[item.when]}` : METHOD_SHORT[item.method]}</span>
-          {reserved !== undefined && <span className={reserved ? "rsv done" : "rsv todo"}>{reserved ? "✓予約済み" : "要予約"}</span>}
-          {item.suggested && <span className="pl-sug">おすすめ</span>}
-          {item.forced && <span className="pl-forced">手で追加</span>}
-          {low && <span className="pl-low">💤</span>}
           {(() => {
+            // 1行に出す札は、乗り方とあと1つだけ（要予約 > 人気の順位 > 後悔TOP10）。ほかは予定の板に
+            if (reserved !== undefined) return <span className={reserved ? "rsv done" : "rsv todo"}>{reserved ? "✓予約済み" : "要予約"}</span>;
             const rk = rideRanks(ride, RIDES);
-            return (
-              <>
-                {rk.park && <span className="pl-pop" title={`${parkName(ride.park)}の乗り物の人気ランキング`}>🏆{rk.park.rank}位</span>}
-                {rk.top10 !== null && <span className="pl-top10" title="乗らなかったら後悔するTOP10">後悔TOP{rk.top10}</span>}
-              </>
-            );
+            if (rk.park) return <span className="pl-pop" title={`${parkName(ride.park)}の乗り物の人気ランキング`}>🏆{rk.park.rank}位</span>;
+            if (rk.top10 !== null) return <span className="pl-top10" title="乗らなかったら後悔するTOP10">後悔TOP{rk.top10}</span>;
+            return null;
           })()}
+          {low && <span className="pl-low" title="2人とも「どちらでも」">💤</span>}
         </span>
       </span>
       {rank && <span className={`plan-rank rank-${rank}`}>{rank}</span>}
@@ -1986,8 +2022,8 @@ function ValueLine({ v }: { v: PassValue }) {
         <>
           {" "}
           2人 ${v.price}
-          {!v.entered && "（例）"} ／ 並ぶ時間 {v.minutes > 0 ? `${hoursText(v.minutes)}減` : "ほぼ変わらない"}
-          {v.perHour !== null && ` ／ 1時間あたり $${Math.round(v.perHour)}`}
+          {!v.entered && "（例）"}・{v.minutes > 0 ? `${hoursText(v.minutes).replace("約", "")}減` : "差なし"}
+          {v.perHour !== null && `・1時間あたり $${Math.round(v.perHour)}`}
         </>
       )}
     </span>
@@ -2026,10 +2062,10 @@ function PassPanel({
   return (
     <div className="plan-day pass-panel">
       <h4>🎟 時短パスの損得</h4>
-      <p className="note">
+      <Info>
         日ごとに <strong>Multi Pass</strong> を使うか、乗り物ごとに <strong>Single Pass</strong>（対象の5本だけ）を買うかを、2人分の値段と減る並ぶ時間で比べます。朝イチ（開園前入園）で乗るものは Single Pass を買いません。
-      </p>
-      <LlStatusNote />
+        <LlStatusNote />
+      </Info>
       <label className="vph">
         基準: 2人で並ぶ時間を1時間減らすのに
         <span>
@@ -2059,7 +2095,7 @@ function PassPanel({
               <div className="pass-row">
                 <label>
                   <input type="checkbox" checked={d.multiPass === true} onChange={(e) => onDay(d.date, e.target.checked)} />
-                  {dayLabel(d.date)} {parkName(d.morningPark)}
+                  {dayLabel(d.date)} {PARK_SHORT[d.morningPark]}
                 </label>
                 <PriceInput value={plan.prices?.multi?.[d.date]} placeholder={MULTI_PASS_PRICE_EXAMPLE[d.morningPark]} label={`${dayLabel(d.date)}の Multi Pass の値段`} onSave={(x) => onPrice("multi", d.date, x)} />
               </div>
@@ -2112,9 +2148,9 @@ function PassPanel({
           おすすめどおりにする（組み直す）
         </button>
       </div>
-      <small className="note">
+      <Info>
         値段は日によって変わります。旅行の21日前（4/10ごろ）から公式アプリ「My Disney Experience」で見られるので、見たら1人分の値段を入れてください。入れるまでは2026年の例（Multi Pass 1人1日 MK$39・EP$32・HS$37・AK$25、Single Pass 1本$20〜25）で計算します（「（例）」と表示）。減る時間はアプリの待ち時間の目安から計算した概算です。
-      </small>
+      </Info>
       {mpDays > 0 && (
         <button className="mini" onClick={() => onAll(false)}>
           すべての日で Multi Pass を使わない

@@ -4608,3 +4608,83 @@ button.sched-tile:active .sched-icon { transform: scale(0.94); }
   transform: none;
   white-space: nowrap;
 }
+/* 札の色の意味をそろえる: 乗り方＝青系、予約・遅れ＝赤系、ランキング＝金系（画面構成の見直し3回目） */
+.pl-tags > .pl-method,
+.pl-tags > .pl-method.m-early,
+.pl-tags > .pl-method.m-single,
+.pl-tags > .pl-method.m-multi,
+.pl-tags > .pl-method.m-multiExtra,
+.pl-tags > .pl-method.m-meal,
+.pl-tags > .pl-method.m-show { background: #e3efff; color: #1d64b8; }
+.pl-tags > .pl-method.m-early,
+.pl-tags > .pl-method.m-single { font-weight: 800; box-shadow: inset 0 0 0 1px #8fb6ea; }
+.pl-tags > .pl-top10 { background: #fff1c2; color: #6b4a00; }
+:root[data-theme="dark"] .pl-tags > .pl-method,
+:root[data-theme="dark"] .pl-tags > .pl-method.m-early,
+:root[data-theme="dark"] .pl-tags > .pl-method.m-single,
+:root[data-theme="dark"] .pl-tags > .pl-method.m-multi,
+:root[data-theme="dark"] .pl-tags > .pl-method.m-multiExtra,
+:root[data-theme="dark"] .pl-tags > .pl-method.m-meal,
+:root[data-theme="dark"] .pl-tags > .pl-method.m-show { background: #1f3463; color: #a9c6ff; }
+:root[data-theme="dark"] .pl-tags > .pl-method.m-early,
+:root[data-theme="dark"] .pl-tags > .pl-method.m-single { box-shadow: inset 0 0 0 1px #4a6fae; }
+:root[data-theme="dark"] .pl-tags > .pl-top10 { background: #4a3a10; color: #ffd98a; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .pl-tags > .pl-method,
+  :root:not([data-theme="light"]) .pl-tags > .pl-method.m-early,
+  :root:not([data-theme="light"]) .pl-tags > .pl-method.m-single,
+  :root:not([data-theme="light"]) .pl-tags > .pl-method.m-multi,
+  :root:not([data-theme="light"]) .pl-tags > .pl-method.m-multiExtra,
+  :root:not([data-theme="light"]) .pl-tags > .pl-method.m-meal,
+  :root:not([data-theme="light"]) .pl-tags > .pl-method.m-show { background: #1f3463; color: #a9c6ff; }
+  :root:not([data-theme="light"]) .pl-tags > .pl-method.m-early,
+  :root:not([data-theme="light"]) .pl-tags > .pl-method.m-single { box-shadow: inset 0 0 0 1px #4a6fae; }
+  :root:not([data-theme="light"]) .pl-tags > .pl-top10 { background: #4a3a10; color: #ffd98a; }
+}
+/* 長い説明は ⓘ に */
+.info-tip {
+  margin: 4px 0;
+}
+.info-tip > summary {
+  display: inline-block;
+  font-size: 0.78rem;
+  color: var(--muted);
+  cursor: pointer;
+  list-style: none;
+}
+.info-tip > summary::-webkit-details-marker {
+  display: none;
+}
+.info-tip > div {
+  margin-top: 4px;
+  font-size: 0.8rem;
+}
+/* 「⚙ 調整」の箱 */
+.tune-group {
+  margin: 0 0 10px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.tune-group > summary {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+  cursor: pointer;
+}
+.tune-group > summary strong {
+  font-size: 1rem;
+}
+.tune-group > summary small {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.tune-body {
+  padding: 0 10px 10px;
+}
+.tune-body > .plan-day {
+  margin-top: 8px;
+}
+details#plan-check > summary {
+  cursor: pointer;
+}
