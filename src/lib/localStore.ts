@@ -4,6 +4,7 @@ import { emptyMeals, type AllMeals } from "./meals";
 import { emptyPlan, type Plan } from "./plan";
 import type { Checks } from "./checks";
 import { addSnapshot, parseSnapshots, removeSnapshot, toStored, type PlanSnapshot } from "./snapshots";
+import { addDaySave, parseDaySaves, removeDaySave, toStoredDaySaves, type DaySave } from "./daySaves";
 import type { Store, Unsubscribe } from "./store";
 
 const VOTES_KEY = "wdw-futari:demo:votes";
@@ -13,6 +14,7 @@ const MEALS_KEY = "wdw-futari:demo:meals";
 const PLAN_KEY = "wdw-futari:demo:plan";
 const CHECKS_KEY = "wdw-futari:demo:checks";
 const SNAP_KEY = "wdw-futari:demo:snapshots";
+const DAY_SAVE_KEY = "wdw-futari:demo:daySaves";
 
 function read<T>(key: string, fallback: () => T): T {
   try {
@@ -45,6 +47,8 @@ export function createLocalStore(): Store {
   const checkListeners = new Set<(c: Checks) => void>();
   let snaps: PlanSnapshot[] = parseSnapshots(read<unknown>(SNAP_KEY, () => null));
   const snapListeners = new Set<(s: PlanSnapshot[]) => void>();
+  let daySaves: DaySave[] = parseDaySaves(read<unknown>(DAY_SAVE_KEY, () => null));
+  const daySaveListeners = new Set<(s: DaySave[]) => void>();
   let banner: string | null = read<string | null>(BANNER_KEY, () => null);
   const bannerListeners = new Set<(b: string | null) => void>();
 
@@ -117,6 +121,17 @@ export function createLocalStore(): Store {
       snaps = removeSnapshot(parseSnapshots(read<unknown>(SNAP_KEY, () => null)), id, by);
       write(SNAP_KEY, toStored(snaps));
       snapListeners.forEach((l) => l(snaps));
+    },
+    subscribeDaySaves: (cb) => listen(daySaveListeners, cb, daySaves),
+    async saveDaySave(item: DaySave) {
+      daySaves = addDaySave(parseDaySaves(read<unknown>(DAY_SAVE_KEY, () => null)), item);
+      write(DAY_SAVE_KEY, toStoredDaySaves(daySaves));
+      daySaveListeners.forEach((l) => l(daySaves));
+    },
+    async deleteDaySave(id: string) {
+      daySaves = removeDaySave(parseDaySaves(read<unknown>(DAY_SAVE_KEY, () => null)), id);
+      write(DAY_SAVE_KEY, toStoredDaySaves(daySaves));
+      daySaveListeners.forEach((l) => l(daySaves));
     },
     subscribeChecks: (cb) => listen(checkListeners, cb, checks),
     async setGotTime(id: string, rideId: string, hm: string | null, by: PersonId) {

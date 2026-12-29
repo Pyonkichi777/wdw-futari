@@ -4,6 +4,7 @@ import type { AllMeals } from "./meals";
 import type { Plan } from "./plan";
 import type { Checks } from "./checks";
 import type { PlanSnapshot } from "./snapshots";
+import type { DaySave } from "./daySaves";
 
 export type Unsubscribe = () => void;
 
@@ -36,6 +37,10 @@ export interface Store {
   saveSnapshot(snap: PlanSnapshot, replaceOldestOwn: boolean): Promise<void>;
   /** 自分の保存だけ削除できる */
   deleteSnapshot(id: string, by: PersonId): Promise<void>;
+  /** 1日（そのパーク）ごとの保存（2人で共有。新しい順） */
+  subscribeDaySaves(cb: (list: DaySave[]) => void): Unsubscribe;
+  saveDaySave(item: DaySave): Promise<void>;
+  deleteDaySave(id: string): Promise<void>;
   /** バナー写真（JPEGのdata URL）。2人だけが見られる場所に保存する。null は未設定 */
   subscribeBanner(cb: (dataUrl: string | null) => void): Unsubscribe;
   saveBanner(dataUrl: string | null): Promise<void>;

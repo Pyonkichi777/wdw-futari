@@ -20,6 +20,7 @@ import { emptyMeals, parseMealPrefs, type AllMeals } from "./meals";
 import { parsePlan } from "./plan";
 import { parseChecks } from "./checks";
 import { addSnapshot, parseSnapshots, removeSnapshot, toStored } from "./snapshots";
+import { addDaySave, parseDaySaves, removeDaySave, toStoredDaySaves } from "./daySaves";
 import type { AuthUser, Store } from "./store";
 
 export interface FirebaseBackend {
@@ -189,6 +190,21 @@ export function createFirestoreStore(fb: FirebaseBackend): Store {
       const ref = doc(fb.db, "consensus", "snapshots");
       await runTransaction(fb.db, async (tx) => {
         tx.set(ref, toStored(removeSnapshot(parseSnapshots((await tx.get(ref)).data()), id, by)));
+      });
+    },
+    subscribeDaySaves(cb) {
+      return onSnapshot(doc(fb.db, "consensus", "daySaves"), (snap) => cb(parseDaySaves(snap.data())));
+    },
+    async saveDaySave(item) {
+      const ref = doc(fb.db, "consensus", "daySaves");
+      await runTransaction(fb.db, async (tx) => {
+        tx.set(ref, toStoredDaySaves(addDaySave(parseDaySaves((await tx.get(ref)).data()), item)));
+      });
+    },
+    async deleteDaySave(id) {
+      const ref = doc(fb.db, "consensus", "daySaves");
+      await runTransaction(fb.db, async (tx) => {
+        tx.set(ref, toStoredDaySaves(removeDaySave(parseDaySaves((await tx.get(ref)).data()), id)));
       });
     },
     subscribeChecks(cb) {
