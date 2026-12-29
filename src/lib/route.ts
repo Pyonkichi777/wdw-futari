@@ -129,7 +129,7 @@ export function rebuildDay(plan: Plan, date: string, consensus: readonly Consens
     .sort((a, b) => RANK_SORT[a.rank] - RANK_SORT[b.rank] || a.order - b.order);
   const { manualOrder: _m, items: _i, ...base } = day;
   const fresh: DayPlan = { ...base, items: [] };
-  placeParkDay(fresh, pool, new Set(), { allowB: true, noLimit: true, ...(plan.earlyPick ? { earlyPick: plan.earlyPick } : {}) });
+  placeParkDay(fresh, pool, new Set(), { allowB: true, noLimit: true, ...(plan.earlyPick ? { earlyPick: plan.earlyPick } : {}), ...(plan.skipSingle ? { skipSingle: plan.skipSingle } : {}) });
   const orig = new Map(day.items.map((i) => [i.rideId, i]));
   const placedIds = new Set(fresh.items.map((i) => i.rideId));
   const rebuilt = fresh.items.map((i): PlanItem => {

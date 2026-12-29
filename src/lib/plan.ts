@@ -69,11 +69,21 @@ export interface Plan {
   focusParks?: ParkId[];
   /** 2人が決めた「このパークの朝イチ（開園前入園）はこれ」（パーク → rideId）。組み直しても、そのパークの日の朝イチにする */
   earlyPick?: EarlyPick;
+  /** 2人が公式アプリで見た時短パスの値段（1人分、ドル）。multi: 日付 → 値段、single: "日付:rideId" → 値段 */
+  prices?: PassPrices;
+  /** 損得の基準: 2人で並ぶ時間を1時間減らすのに、いくらまで払うか（ドル） */
+  valuePerHour?: number;
+  /** Single Pass を買わない（並ぶ）と決めた乗り物 */
+  skipSingle?: string[];
   updatedBy: PersonId | null;
   updatedAt: number | null;
 }
 
 export type EarlyPick = Partial<Record<ParkId, string>>;
+export interface PassPrices {
+  multi?: Record<string, number>;
+  single?: Record<string, number>;
+}
 
 export const SLOT_ORDER: readonly Slot[] = ["early", "am", "lunch", "pm", "dinner", "night"];
 
@@ -195,7 +205,10 @@ const isRideKind = (r: Ride): boolean => r.kind === "ride";
 /** 朝イチに向いている順（Single Pass対象 → 人気グループ → そのほか） */
 const earlyScore = (r: Ride): number => (r.lightningLane === "single" ? 3 : r.multiPassTier === 1 ? 2 : 1);
 
-export function placeParkDay(day: DayPlan, pool: Entry[], placed: Set<string>, opts: { allowB: boolean; earlyPick?: EarlyPick; noLimit?: boolean }): void {
+export function placeParkDay(day: DayPlan, pool: Entry[], placed: Set<string>, opts: { allowB: boolean; earlyPick?: EarlyPick; noLimit?: boolean; skipSingle?: readonly string[] }): void {
+  const skipSingle = new Set(opts.skipSingle ?? []);
+  // Multi Pass で乗れる（使わない日は並ぶ）か、Single Pass を買わないと決めた乗り物 → 並ぶ時間帯を選ぶ対象
+  const queues = (r: Ride): boolean => r.lightningLane === "multi" || (r.lightningLane === "single" && skipSingle.has(r.id));
   const inPark = pool.filter((e) => !placed.has(e.ride.id) && e.ride.park === day.morningPark && e.ride.kind !== "dining");
   const put = (e: Entry, slot: Slot, method: Method): void => {
     day.items.push({ rideId: e.ride.id, slot, method });
@@ -225,7 +238,7 @@ export function placeParkDay(day: DayPlan, pool: Entry[], placed: Set<string>, o
   // 待ちが短い時間帯に人気のものを集め、Multi Pass がなくても待ち時間を減らす
   if (day.multiPass !== true) {
     const popular = inPark
-      .filter((e) => !placed.has(e.ride.id) && e.ride.kind === "ride" && e.ride.lightningLane === "multi" && e.rank !== "B")
+      .filter((e) => !placed.has(e.ride.id) && e.ride.kind === "ride" && queues(e.ride) && (e.ride.lightningLane !== "multi" || day.multiPass !== true) && e.rank !== "B")
       .sort((a, b) => RANK_WEIGHT[b.rank] - RANK_WEIGHT[a.rank] || (a.ride.multiPassTier ?? 9) - (b.ride.multiPassTier ?? 9) || a.order - b.order);
     const [first, second] = popular;
     if (first) {
@@ -257,7 +270,8 @@ export function placeParkDay(day: DayPlan, pool: Entry[], placed: Set<string>, o
     const r = e.ride;
     if (r.kind === "ride") {
       if (r.lightningLane === "single") {
-        if (singles < SINGLE_PER_DAY) {
+        if (skipSingle.has(r.id)) put(e, nextSlot(), "standby");
+        else if (singles < SINGLE_PER_DAY) {
           singles += 1;
           put(e, nextSlot(), "single");
         } else put(e, nextSlot(), "standby");
@@ -326,7 +340,7 @@ export function buildPlan(
   consensus: readonly ConsensusItem[],
   rideById: (id: string) => Ride | undefined,
   dates: readonly string[],
-  opts: { focusParks?: readonly ParkId[]; excluded?: readonly ExcludedItem[]; crowd?: CrowdFeed | null; fixedParks?: FixedParks; rest?: Readonly<Record<string, RestSetting>>; multiPass?: Readonly<Record<string, true>>; earlyPick?: EarlyPick } = {},
+  opts: { focusParks?: readonly ParkId[]; excluded?: readonly ExcludedItem[]; crowd?: CrowdFeed | null; fixedParks?: FixedParks; rest?: Readonly<Record<string, RestSetting>>; multiPass?: Readonly<Record<string, true>>; earlyPick?: EarlyPick; skipSingle?: readonly string[] } = {},
 ): Plan {
   const skip = new Set((opts.excluded ?? []).map((e) => e.rideId));
   const pool: Entry[] = consensus.flatMap((c, order): Entry[] => {
@@ -363,14 +377,15 @@ function placeAll(
   focusParks: readonly ParkId[],
   skip: ReadonlySet<string>,
   rideById: (id: string) => Ride | undefined,
-  opts: { excluded?: readonly ExcludedItem[]; fixedParks?: FixedParks; rest?: Readonly<Record<string, RestSetting>>; multiPass?: Readonly<Record<string, true>>; earlyPick?: EarlyPick },
+  opts: { excluded?: readonly ExcludedItem[]; fixedParks?: FixedParks; rest?: Readonly<Record<string, RestSetting>>; multiPass?: Readonly<Record<string, true>>; earlyPick?: EarlyPick; skipSingle?: readonly string[] },
 ): Plan {
   const days: DayPlan[] = dates.slice(0, PARK_IDS.length).map((date, i) => {
     const park = order[i] ?? "MK";
     return { date, morningPark: park, eveningPark: park === "AK" ? "EP" : park, items: [], ...(opts.rest?.[date] ? { rest: opts.rest[date] } : {}), ...(opts.multiPass?.[date] ? { multiPass: true as const } : {}) };
   });
   const placed = new Set<string>();
-  for (const d of days) placeParkDay(d, pool, placed, { allowB: true, ...(opts.earlyPick ? { earlyPick: opts.earlyPick } : {}) });
+  const extra = { ...(opts.earlyPick ? { earlyPick: opts.earlyPick } : {}), ...(opts.skipSingle ? { skipSingle: opts.skipSingle } : {}) };
+  for (const d of days) placeParkDay(d, pool, placed, { allowB: true, ...extra });
 
   // 予備日: 残ったS・Aがいちばん多いパーク
   const reserveDate = dates[PARK_IDS.length];
@@ -382,7 +397,7 @@ function placeAll(
     const focusBonus = (p: ParkId): number => (focusParks.includes(p) ? PARK_IDS.length - focusParks.indexOf(p) : 0);
     const park = opts.fixedParks?.[reserveDate] ?? [...PARK_IDS].sort((a, b) => left(b) - left(a) || focusBonus(b) - focusBonus(a) || sCount(b) - sCount(a))[0] ?? "MK";
     const reserve: DayPlan = { date: reserveDate, morningPark: park, eveningPark: park, items: [], ...(opts.rest?.[reserveDate] ? { rest: opts.rest[reserveDate] } : {}), ...(opts.multiPass?.[reserveDate] ? { multiPass: true as const } : {}) };
-    placeParkDay(reserve, pool, placed, { allowB: false, ...(opts.earlyPick ? { earlyPick: opts.earlyPick } : {}) });
+    placeParkDay(reserve, pool, placed, { allowB: false, ...extra });
     days.push(reserve);
   }
 
@@ -400,6 +415,7 @@ function placeAll(
     ...(opts.fixedParks && Object.keys(opts.fixedParks).length > 0 ? { fixedParks: { ...opts.fixedParks } } : {}),
     ...(focusParks.length > 0 ? { focusParks: [...focusParks] } : {}),
     ...(opts.earlyPick && Object.keys(opts.earlyPick).length > 0 ? { earlyPick: { ...opts.earlyPick } } : {}),
+    ...(opts.skipSingle && opts.skipSingle.length > 0 ? { skipSingle: [...opts.skipSingle] } : {}),
     ...(opts.excluded && opts.excluded.length > 0 ? { excluded: [...opts.excluded] } : {}),
   };
 }
@@ -787,6 +803,20 @@ export function parsePlan(data: unknown): Plan {
       for (const [k, v] of Object.entries(raw)) if (isPark(k) && typeof v === "string") ep[k] = v;
       return Object.keys(ep).length > 0 ? { earlyPick: ep } : {};
     })(),
+    ...(() => {
+      const raw = typeof d.prices === "object" && d.prices !== null ? (d.prices as Record<string, unknown>) : {};
+      const nums = (v: unknown): Record<string, number> => {
+        const out: Record<string, number> = {};
+        if (typeof v === "object" && v !== null) for (const [k, x] of Object.entries(v)) if (typeof x === "number" && x > 0 && x < 1000) out[k] = x;
+        return out;
+      };
+      const multi = nums(raw.multi);
+      const single = nums(raw.single);
+      const prices: PassPrices = { ...(Object.keys(multi).length > 0 ? { multi } : {}), ...(Object.keys(single).length > 0 ? { single } : {}) };
+      return Object.keys(prices).length > 0 ? { prices } : {};
+    })(),
+    ...(typeof d.valuePerHour === "number" && d.valuePerHour > 0 && d.valuePerHour < 10000 ? { valuePerHour: d.valuePerHour } : {}),
+    ...(Array.isArray(d.skipSingle) && d.skipSingle.some((x: unknown) => typeof x === "string") ? { skipSingle: d.skipSingle.filter((x: unknown): x is string => typeof x === "string") } : {}),
     ...(Array.isArray(d.keptLow) && d.keptLow.some((x: unknown) => typeof x === "string") ? { keptLow: d.keptLow.filter((x: unknown): x is string => typeof x === "string") } : {}),
     updatedBy: d.updatedBy === "toshi" || d.updatedBy === "tsuma" ? d.updatedBy : null,
     updatedAt: typeof d.updatedAt === "number" ? d.updatedAt : null,
