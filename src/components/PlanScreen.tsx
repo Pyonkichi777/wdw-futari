@@ -10,7 +10,7 @@ import { MULTI_PASS_PRICE_EXAMPLE } from "../lib/passCompare";
 import { SINGLE_PASS_PRICE_EXAMPLE, applyPassAdvice, multiValue, passTotals, setPassPrice, singleKey, singleValues, valuePerHourOf, type PassValue, type Verdict } from "../lib/passValue";
 import type { Fix } from "../lib/planFixes";
 import { WhereNow, todayInOrlando } from "./WhereNow";
-import { REST_AWAY_OPTIONS, REST_FROM_OPTIONS, SHORT_STAY_MINUTES, canRestIndoor, restOf, withTiming, type RestSetting } from "../lib/rest";
+import { REST_AWAY_OPTIONS, REST_FROM_OPTIONS, SHORT_STAY_MINUTES, canRestIndoor, restLabel, restOf, withTiming, type RestSetting } from "../lib/rest";
 import { PARKS, parkName } from "../data/parks";
 import { rideById } from "../data/rides";
 import { ITINERARY, TRIP } from "../data/trip";
@@ -1077,7 +1077,7 @@ function DayCard({
             </summary>
             <ul>
               {[...daySaves, ...otherSaves].map((ds) => (
-                <DaySaveRow key={ds.id} save={ds} days={days} defaultDate={ds.park === day.morningPark ? day.date : (days.find((d) => d.morningPark === ds.park)?.date ?? day.date)} canDelete={ds.by === me || ds.auto === true} onRestore={(date) => onRestoreDay(ds, date)} onDelete={() => onDeleteDaySave(ds.id)} />
+                <DaySaveRow key={ds.id} save={ds} days={days} hours={hours} defaultDate={ds.park === day.morningPark ? day.date : (days.find((d) => d.morningPark === ds.park)?.date ?? day.date)} canDelete={ds.by === me || ds.auto === true} onRestore={(date) => onRestoreDay(ds, date)} onDelete={() => onDeleteDaySave(ds.id)} />
               ))}
             </ul>
           </details>
@@ -1197,8 +1197,25 @@ function DayCard({
 }
 
 /** 保存した1日の作戦: 戻す日を選んで戻す（初期値は今そのパークに行く日） */
-function DaySaveRow({ save: ds, days, defaultDate, canDelete, onRestore, onDelete }: { save: DaySave; days: readonly DayPlan[]; defaultDate: string; canDelete: boolean; onRestore: (date: string) => void; onDelete: () => void }) {
+function DaySaveRow({
+  save: ds,
+  days,
+  hours,
+  defaultDate,
+  canDelete,
+  onRestore,
+  onDelete,
+}: {
+  save: DaySave;
+  days: readonly DayPlan[];
+  hours: HoursFeed | null;
+  defaultDate: string;
+  canDelete: boolean;
+  onRestore: (date: string) => void;
+  onDelete: () => void;
+}) {
   const [to, setTo] = useState(defaultDate);
+  const [open, setOpen] = useState(false);
   return (
     <li>
       <span className="ds-name">
@@ -1216,6 +1233,9 @@ function DaySaveRow({ save: ds, days, defaultDate, canDelete, onRestore, onDelet
             </option>
           ))}
         </select>
+        <button className={open ? "mini on" : "mini"} onClick={() => setOpen(!open)} aria-expanded={open}>
+          {open ? "▲ 中身を閉じる" : "👀 中身を見る"}
+        </button>
         <button className="mini" onClick={() => onRestore(to)}>
           この日に戻す
         </button>
@@ -1225,7 +1245,48 @@ function DaySaveRow({ save: ds, days, defaultDate, canDelete, onRestore, onDelet
           </button>
         )}
       </span>
+      {open && <SavePreview day={{ ...ds.day, date: to }} hours={hours} />}
     </li>
+  );
+}
+
+/** 保存した1日の中身（戻す前に確かめる用。選んだ日に戻した場合の時刻で） */
+function SavePreview({ day, hours }: { day: DayPlan; hours: HoursFeed | null }) {
+  const t = dayTimes(day, rideById, hours);
+  const rest = restOf(day);
+  return (
+    <div className="save-preview">
+      <p className="sp-head">
+        📍 {parkName(day.morningPark)}
+        {day.eveningPark !== day.morningPark && ` → 夕方 ${parkName(day.eveningPark)}`}・{restLabel(rest)}・Multi Pass {day.multiPass ? "使う" : "使わない"}
+      </p>
+      <p className="sp-head">
+        🕘 {clock(t.start)} パーク着 → 🏁 {clock(t.end)}頃 終わる
+      </p>
+      <ol className="sp-items">
+        {day.items.map((it, i) => {
+          const r = rideById(it.rideId);
+          const h = t.hints.get(it.rideId);
+          // 休憩は、休憩から戻った後の最初の予定の前に1回だけ出す
+          const prevAt = i > 0 ? (t.hints.get(day.items[i - 1]!.rideId)?.at ?? 0) : -1;
+          const restHere = t.rest !== null && h !== undefined && h.at >= t.rest.backAt && prevAt < t.rest.backAt;
+          return (
+            <li key={it.rideId}>
+              {restHere && t.rest && (
+                <span className="sp-rest">
+                  {t.rest.mode === "indoor" ? "🏰" : "🏨"} {clock(t.rest.leaveAt)}〜{clock(t.rest.backAt)} 休憩
+                </span>
+              )}
+              <span className="sp-time">{h ? clock(h.at) : "—"}</span>
+              <span className="sp-name">{r?.nameJa ?? it.rideId}</span>
+              <span className={`pl-method m-${it.method}`}>{it.when ? WHEN_LABEL[it.when] : METHOD_SHORT[it.method]}</span>
+              {it.startAt && <small>✋ 決めた時刻</small>}
+            </li>
+          );
+        })}
+      </ol>
+      {day.items.length === 0 && <p className="note">予定は入っていません。</p>}
+    </div>
   );
 }
 

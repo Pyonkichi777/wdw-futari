@@ -4451,3 +4451,42 @@ button.sched-tile:active .sched-icon { transform: scale(0.94); }
   border-radius: 8px;
   font-size: 0.85rem;
 }
+/* 保存した1日の中身 */
+.save-preview {
+  margin: 4px 0 2px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px dashed rgba(127, 127, 127, 0.4);
+}
+.sp-head {
+  margin: 0 0 4px;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.sp-items {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.sp-items li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+}
+.sp-rest {
+  flex-basis: 100%;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.sp-time {
+  min-width: 3em;
+  font-weight: 800;
+  color: #8ab4ff;
+}
+.sp-name {
+  font-weight: 700;
+}
