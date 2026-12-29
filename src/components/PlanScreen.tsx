@@ -10,7 +10,7 @@ import { rideRanks } from "../lib/popularity";
 import { RIDES } from "../data/rides";
 import { DAY_LIMIT_MINUTES, TRANSPORT_LABEL, dayTimeline, hoursText, travel } from "../lib/timing";
 import { MULTI_PASS_PRICE_EXAMPLE } from "../lib/passCompare";
-import { SINGLE_PASS_PRICE_EXAMPLE, applyPassAdvice, multiValue, passTotals, setPassPrice, singleKey, singleValues, valuePerHourOf, type PassValue, type Verdict } from "../lib/passValue";
+import { SINGLE_PASS_PRICE_EXAMPLE, passAdvice, type PassAdvice, applyPassAdvice, multiValue, passTotals, setPassPrice, singleKey, singleValues, valuePerHourOf, type PassValue, type Verdict } from "../lib/passValue";
 import type { Fix } from "../lib/planFixes";
 import { WhereNow, todayInOrlando } from "./WhereNow";
 import { REST_AWAY_OPTIONS, REST_FROM_OPTIONS, SHORT_STAY_MINUTES, canRestIndoor, restLabel, restOf, withTiming, type RestSetting } from "../lib/rest";
@@ -322,6 +322,8 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
   const selIndex = plan.days.indexOf(sel);
   const redDates = new Set(reds.flatMap((w) => (w.date ? [w.date] : [])));
   // 2日以上にまたがる警告（同じ予定が2日に入っているなど）は、関係するどの日にも出す
+  // 予定ごとの「買うべき時短パス」（Single Pass が買い得・Multi Pass がお得な日）
+  const advice = passAdvice(plan, rideById);
   const dayWarnings = warnings.filter((w) => w.date === sel.date || (w.choices?.some((c) => c.kind === "keepOn" && c.date === sel.date) ?? false) || (!w.date && w.level === "red"));
   const rsvLeft = bookingSteps(plan, rideById, hours)
     .flatMap((st) => st.tasks)
@@ -481,6 +483,7 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
             onReorder={(id, to) => save((p) => reorderItem(p, sel.date, id, to))}
             onAutoOrder={() => save((p) => autoOrder(p, sel.date))}
             earlyPickId={plan.earlyPick?.[sel.morningPark]}
+            advice={advice}
             onEarlyPick={(id) =>
               save((p) => {
                 const next = setEarlyPick(p, sel.date, id, sel.morningPark);
@@ -965,6 +968,7 @@ function DayCard({
   onReorder,
   onAutoOrder,
   earlyPickId,
+  advice,
   onEarlyPick,
   onRebuildDay,
   daySaves,
@@ -1000,6 +1004,8 @@ function DayCard({
   onAutoOrder: () => void;
   /** この日のパークで2人が決めた朝イチ */
   earlyPickId: string | undefined;
+  /** 予定ごとの「買うべき時短パス」 */
+  advice: { items: Map<string, PassAdvice>; multiDays: Map<string, PassValue> };
   onEarlyPick: (rideId: string) => void;
   onRebuildDay: () => void;
   /** そのパークの1日の保存（新しい順） */
@@ -1088,6 +1094,12 @@ function DayCard({
           {restLabel(restOf(day))}
           {" ・ "}Multi Pass {day.multiPass ? "使う" : "使わない"}
         </p>
+        {advice.multiDays.has(day.date) && (
+          <p className="pass-advice-day">
+            🎟 この日は <strong>Multi Pass がお得</strong>（{passLine(advice.multiDays.get(day.date)!)}）
+            {!day.multiPass && "。「⚙ 調整 → 🎟 時短パス」で使う日にできます"}
+          </p>
+        )}
         <div className="sort-bar">
           <button className="mini" onClick={() => setSetup(true)}>
             ⚙ この日の設定
@@ -1193,6 +1205,7 @@ function DayCard({
               hint={hint}
               low={isLow(r.id)}
               reserved={it.method === "meal" && r.dining && r.dining.booking !== "none" ? checks[`dine:${day.date}:${r.id}`] !== undefined : undefined}
+              pass={advice.items.get(singleKey(day.date, r.id))}
               onOpen={() => onEdit(r.id)}
               sort={
                 sorting
@@ -1215,6 +1228,7 @@ function DayCard({
                 item={it}
                 minutes={hint ? hint.end - hint.at : minutes}
                 hint={hint}
+                pass={advice.items.get(singleKey(day.date, r.id))}
                 votes={voteText(r)}
                 low={isLow(r.id)}
                 reserved={it.method === "meal" && r.dining && r.dining.booking !== "none" ? checks[`dine:${day.date}:${r.id}`] !== undefined : undefined}
@@ -1290,6 +1304,10 @@ function DayCard({
     </div>
   );
 }
+
+/** 時短パスの損得の短い説明（2人分の値段・減る時間・1時間あたり） */
+const passLine = (v: PassValue): string =>
+  `2人 $${v.price}${v.entered ? "" : "（例）"}・${hoursText(v.minutes).replace("約", "")}短く・1時間あたり $${v.perHour !== null ? Math.round(v.perHour) : "—"}`;
 
 /** 長い説明は ⓘ を押すと出す（画面には数字と結論だけ） */
 function Info({ children }: { children: ReactNode }) {
@@ -1688,6 +1706,7 @@ function ItemLine({
   hint,
   low,
   reserved,
+  pass,
   onOpen,
   sort,
 }: {
@@ -1697,6 +1716,8 @@ function ItemLine({
   hint: TimeHint | undefined;
   low: boolean;
   reserved: boolean | undefined;
+  /** 買うべき時短パス（Single Pass が買い得・Multi Pass がお得な日の予定） */
+  pass?: PassAdvice | undefined;
   onOpen: () => void;
   /** 並べ替えの状態のとき: つまみ（ドラッグ）と ▲▼ */
   sort?: { dragging: boolean; first: boolean; last: boolean; onGrab: (e: ReactPointerEvent) => void; onStep: (d: -1 | 1) => void } | null;
@@ -1718,8 +1739,9 @@ function ItemLine({
         <span className="pl-tags">
           <span className={`pl-method m-${item.method}`}>{item.when ? `${item.method === "singleRider" ? "1人乗り列・" : ""}${WHEN_LABEL[item.when]}` : METHOD_SHORT[item.method]}</span>
           {(() => {
-            // 1行に出す札は、乗り方とあと1つだけ（要予約 > 人気の順位 > 後悔TOP10）。ほかは予定の板に
+            // 1行に出す札は、乗り方とあと1つだけ（要予約 > 買うべき時短パス > 人気の順位 > 後悔TOP10）。ほかは予定の板に
             if (reserved !== undefined) return <span className={reserved ? "rsv done" : "rsv todo"}>{reserved ? "✓予約済み" : "要予約"}</span>;
+            if (pass) return <span className={`pl-buy b-${pass.kind}`}>{pass.kind === "single" ? "💳 Single Pass を買う" : "🎟 Multi Pass がお得"}</span>;
             const rk = rideRanks(ride, RIDES);
             if (rk.park) return <span className="pl-pop" title={`${parkName(ride.park)}の乗り物の人気ランキング`}>🏆{rk.park.rank}位</span>;
             if (rk.top10 !== null) return <span className="pl-top10" title="乗らなかったら後悔するTOP10">後悔TOP{rk.top10}</span>;
@@ -1777,6 +1799,7 @@ function ItemSheet({
   restAfter,
   early,
   multiPass,
+  pass,
   children,
 }: {
   ride: Ride;
@@ -1797,6 +1820,8 @@ function ItemSheet({
   restAfter: { on: boolean; label: string; toggle: () => void } | null;
   /** その日は Multi Pass を使う */
   multiPass: boolean;
+  /** 買うべき時短パス */
+  pass?: PassAdvice | undefined;
   /** 朝イチ（開園前入園）にできる乗り物のとき: on = 2人が朝イチに決めたもの */
   early: { on: boolean; isEarly: boolean; set: () => void } | null;
   children: ReactNode;
@@ -1844,6 +1869,13 @@ function ItemSheet({
           )}
           {hint?.fixed && <small>取れた予約の時刻が入っているので、そちらが優先されます</small>}
         </div>
+        {pass && (
+          <p className={`sheet-buy b-${pass.kind}`}>
+            {pass.kind === "single" ? "💳 Single Pass を買うのがおすすめ" : "🎟 この日は Multi Pass がお得"}（{passLine(pass.value)}）
+            {pass.kind === "single" && item.method !== "single" && "。今は並ぶ予定"}
+            {pass.kind === "multi" && !multiPass && "。今は Multi Pass を使わない日"}
+          </p>
+        )}
         <ul className="sheet-tags">
           <li className={`plan-method m-${item.method}`}>{METHOD_LABEL[item.method]}</li>
           {item.when && <li className="plan-when">{item.when === "open" ? "⏰ 開園直後に並ぶ（いちばん空く時間）" : "🌙 夜に並ぶ（夜のショーの前。昼より空く）"}</li>}

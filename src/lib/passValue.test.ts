@@ -3,7 +3,7 @@ import { rideById } from "../data/rides";
 import { TRIP } from "../data/trip";
 import type { ConsensusItem } from "../types";
 import { buildPlan, parsePlan } from "./plan";
-import { applyPassAdvice, multiValue, passTotals, setPassPrice, singleKey, singleValues } from "./passValue";
+import { applyPassAdvice, multiValue, passAdvice, passTotals, setPassPrice, singleKey, singleValues } from "./passValue";
 
 const consensus: ConsensusItem[] = [
   { rideId: "seven-dwarfs", rank: "S" },
@@ -55,5 +55,21 @@ describe("時短パスの損得", () => {
     expect(loose.skipSingle).toBeUndefined();
     expect(ld.items.find((i) => i.rideId === "tron")?.method).toBe("single");
     expect(passTotals(loose, rideById).multiDays).toBeGreaterThan(0);
+  });
+});
+
+describe("予定ごとの時短パスのおすすめ", () => {
+  it("買い得の Single Pass と、Multi Pass がお得な日の予定に印", () => {
+    const strict = passAdvice({ ...plan, valuePerHour: 1 }, rideById);
+    expect(strict.items.size).toBe(0);
+    expect(strict.multiDays.size).toBe(0);
+    const loose = passAdvice({ ...plan, valuePerHour: 100000 }, rideById);
+    expect(loose.items.get(singleKey(date, "tron"))?.kind).toBe("single");
+    // 朝イチで乗る七人のこびとは出さない
+    expect(loose.items.has(singleKey(date, "seven-dwarfs"))).toBe(false);
+    expect(loose.multiDays.has(date)).toBe(true);
+    const mk = plan.days.find((d) => d.date === date)!;
+    const multiItem = mk.items.find((i) => rideById(i.rideId)?.lightningLane === "multi" && i.method !== "early");
+    if (multiItem) expect(loose.items.get(singleKey(date, multiItem.rideId))?.kind).toBe("multi");
   });
 });

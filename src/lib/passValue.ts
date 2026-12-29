@@ -126,3 +126,27 @@ export function setPassPrice(plan: Plan, kind: "multi" | "single", key: string, 
   const { prices: _p, ...rest } = plan;
   return Object.keys(prices).length > 0 ? { ...rest, prices } : rest;
 }
+
+/** 予定ごとの「買うべき時短パス」のおすすめ（キー: "日付:rideId"）と、Multi Pass がお得な日 */
+export interface PassAdvice {
+  kind: "single" | "multi";
+  value: PassValue;
+}
+
+export function passAdvice(plan: Plan, rideById: (id: string) => Ride | undefined): { items: Map<string, PassAdvice>; multiDays: Map<string, PassValue> } {
+  const items = new Map<string, PassAdvice>();
+  const multiDays = new Map<string, PassValue>();
+  // Single Pass: 損得の判定で「買い得」のもの（朝イチで乗るものは不要なので出さない）
+  for (const x of singleValues(plan, rideById)) if (x.value.verdict === "buy") items.set(singleKey(x.date, x.ride.id), { kind: "single", value: x.value });
+  // Multi Pass: 「買い得」の日の、Multi Pass で乗れる予定（朝イチ・Single Pass 専用・食事は除く）
+  for (const d of plan.days) {
+    const v = multiValue(plan, d.date, rideById);
+    if (!v || v.verdict !== "buy") continue;
+    multiDays.set(d.date, v);
+    for (const it of d.items) {
+      const r = rideById(it.rideId);
+      if (r?.lightningLane === "multi" && it.method !== "early" && it.method !== "meal") items.set(singleKey(d.date, r.id), { kind: "multi", value: v });
+    }
+  }
+  return { items, multiDays };
+}

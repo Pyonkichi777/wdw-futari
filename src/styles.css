@@ -4836,3 +4836,17 @@ details#plan-check > summary {
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
+/* 買うべき時短パスの札（赤系＝買う・お金がかかる） */
+.pl-tags > .pl-buy { background: #ffe1e8; color: #b0123f; font-weight: 800; }
+:root[data-theme="dark"] .pl-tags > .pl-buy { background: #5a1a33; color: #ffc2d1; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .pl-tags > .pl-buy { background: #5a1a33; color: #ffc2d1; }
+}
+.sheet-buy,
+.pass-advice-day {
+  margin: 6px 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  background: rgba(229, 72, 94, 0.14);
+}
