@@ -1,0 +1,293 @@
+{
+  "source": {
+    "name": "Walt Disney World 公式（Lightning Lane Passes）",
+    "url": "https://disneyworld.disney.go.com/lightning-lane-passes/"
+  },
+  "fetchedAt": "2026-12-29",
+  "official": {
+    "alien-saucers": {
+      "ll": "multi"
+    },
+    "barnstormer": {
+      "ll": "multi"
+    },
+    "beauty-beast-live": {
+      "ll": "multi"
+    },
+    "big-thunder": {
+      "ll": "multi",
+      "tier": 1
+    },
+    "buzz-lightyear": {
+      "ll": "multi"
+    },
+    "dumbo": {
+      "ll": "multi"
+    },
+    "everest": {
+      "ll": "multi"
+    },
+    "feathered-friends": {
+      "ll": "multi"
+    },
+    "figment": {
+      "ll": "multi"
+    },
+    "finding-nemo-show": {
+      "ll": "multi"
+    },
+    "flight-of-passage": {
+      "ll": "single"
+    },
+    "frozen": {
+      "ll": "multi",
+      "tier": 1
+    },
+    "frozen-sing-along": {
+      "ll": "multi"
+    },
+    "guardians": {
+      "ll": "single"
+    },
+    "haunted-mansion": {
+      "ll": "multi"
+    },
+    "indiana-jones-stunt": {
+      "ll": "multi"
+    },
+    "jungle-cruise": {
+      "ll": "multi",
+      "tier": 1
+    },
+    "kali-river": {
+      "ll": "multi"
+    },
+    "kilimanjaro": {
+      "ll": "multi"
+    },
+    "laugh-floor": {
+      "ll": "multi"
+    },
+    "lion-king": {
+      "ll": "multi"
+    },
+    "little-mermaid-musical": {
+      "ll": "multi"
+    },
+    "little-mermaid-ride": {
+      "ll": "multi"
+    },
+    "living-with-the-land": {
+      "ll": "multi"
+    },
+    "mad-tea-party": {
+      "ll": "multi"
+    },
+    "magic-carpets": {
+      "ll": "multi"
+    },
+    "mickey-clubhouse-live": {
+      "ll": "multi"
+    },
+    "millennium-falcon": {
+      "ll": "multi",
+      "tier": 1
+    },
+    "mission-space": {
+      "ll": "multi"
+    },
+    "navi-river": {
+      "ll": "multi"
+    },
+    "peter-pan": {
+      "ll": "multi",
+      "tier": 1
+    },
+    "philharmagic": {
+      "ll": "multi"
+    },
+    "pooh": {
+      "ll": "multi"
+    },
+    "remy": {
+      "ll": "multi",
+      "tier": 1
+    },
+    "rise-of-the-resistance": {
+      "ll": "single"
+    },
+    "rock-n-roller": {
+      "ll": "multi",
+      "tier": 1
+    },
+    "runaway-railway": {
+      "ll": "multi",
+      "tier": 1
+    },
+    "seas-with-nemo": {
+      "ll": "multi"
+    },
+    "seven-dwarfs": {
+      "ll": "single"
+    },
+    "short-film-festival": {
+      "ll": "multi"
+    },
+    "slinky-dog": {
+      "ll": "multi",
+      "tier": 1
+    },
+    "small-world": {
+      "ll": "multi"
+    },
+    "soarin": {
+      "ll": "multi"
+    },
+    "space-mountain": {
+      "ll": "multi"
+    },
+    "spaceship-earth": {
+      "ll": "multi"
+    },
+    "speedway": {
+      "ll": "multi"
+    },
+    "star-tours": {
+      "ll": "multi"
+    },
+    "test-track": {
+      "ll": "multi",
+      "tier": 1
+    },
+    "tiana": {
+      "ll": "multi",
+      "tier": 1
+    },
+    "tower-of-terror": {
+      "ll": "multi"
+    },
+    "toy-story-mania": {
+      "ll": "multi"
+    },
+    "tron": {
+      "ll": "single"
+    },
+    "turtle-talk": {
+      "ll": "multi"
+    },
+    "zootopia": {
+      "ll": "multi"
+    }
+  },
+  "parks": {
+    "MK": {
+      "single": [
+        "Seven Dwarfs Mine Train",
+        "TRON Lightcycle / Run"
+      ],
+      "tier1": [
+        "Big Thunder Mountain Railroad",
+        "Jungle Cruise",
+        "Peter Pan’s Flight",
+        "Tiana’s Bayou Adventure"
+      ],
+      "multi": [
+        "The Barnstormer",
+        "Buzz Lightyear's Space Ranger Spin",
+        "Dumbo the Flying Elephant",
+        "Haunted Mansion",
+        "“it’s a small world”",
+        "Mad Tea Party",
+        "The Magic Carpets of Aladdin",
+        "The Many Adventures of Winnie the Pooh",
+        "Mickey’s PhilharMagic",
+        "Monsters Inc. Laugh Floor",
+        "Space Mountain",
+        "Tomorrowland Speedway",
+        "Under the Sea ~ Journey of The Little Mermaid"
+      ]
+    },
+    "EP": {
+      "single": [
+        "Guardians of the Galaxy: Cosmic Rewind"
+      ],
+      "tier1": [
+        "Frozen Ever After",
+        "Remy’s Ratatouille Adventure",
+        "Test Track"
+      ],
+      "multi": [
+        "Disney and Pixar Short Film Festival",
+        "Journey Into Imagination With Figment",
+        "Living with the Land",
+        "Mission: SPACE",
+        "The Seas with Nemo & Friends",
+        "Soarin' Across America",
+        "Spaceship Earth",
+        "Turtle Talk With Crush"
+      ]
+    },
+    "HS": {
+      "single": [
+        "Star Wars: Rise of the Resistance"
+      ],
+      "tier1": [
+        "Mickey & Minnie’s Runaway Railway",
+        "Millennium Falcon: Smugglers Run",
+        "Rock 'n' Roller Coaster Starring The Muppets",
+        "Slinky Dog Dash"
+      ],
+      "multi": [
+        "Alien Swirling Saucers",
+        "Beauty and the Beast Live on Stage",
+        "Disney Jr. Mickey Mouse Clubhouse Live!",
+        "For the First Time in Forever: A Frozen Sing-Along Celebration",
+        "Indiana Jones™ Epic Stunt Spectacular!",
+        "The Little Mermaid – A Musical Adventure",
+        "Star Tours – The Adventures Continue",
+        "Toy Story Mania!",
+        "The Twilight Zone™ Tower of Terror"
+      ]
+    },
+    "AK": {
+      "single": [
+        "Avatar Flight of Passage"
+      ],
+      "tier1": [],
+      "multi": [
+        "Expedition Everest – Legend of the Forbidden Mountain",
+        "Feathered Friends in Flight!",
+        "Festival of the Lion King",
+        "Finding Nemo: The Big Blue... and Beyond!",
+        "Kali River Rapids",
+        "Kilimanjaro Safaris",
+        "Naʻvi River Journey",
+        "Zootopia: Better Zoogether!"
+      ]
+    }
+  },
+  "unmatched": [],
+  "notes": [
+    {
+      "park": "MK",
+      "name": "Space Mountain",
+      "note": "choose from this group through January 10, 2027",
+      "date": "2027-01-10"
+    },
+    {
+      "park": "MK",
+      "name": "Pirates of the Caribbean",
+      "note": "closed for refurbishment beginning January 11, 2027",
+      "date": "2027-01-11"
+    },
+    {
+      "park": "MK",
+      "name": "Space Mountain",
+      "note": "eligible to choose from this group beginning January 11, 2027",
+      "date": "2027-01-11"
+    }
+  ],
+  "closed": [
+    "Pirates of the Caribbean"
+  ]
+}

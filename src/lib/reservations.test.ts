@@ -47,7 +47,7 @@ describe("E06: 時短パスの順番は1つの基準（Single Pass が先、Mult
       updatedAt: null,
       days: [
         { date: "2027-05-01", morningPark: "EP", eveningPark: "EP", items: [it_("test-track", "am", "multi")] },
-        { date: "2027-05-02", morningPark: "MK", eveningPark: "MK", items: [it_("seven-dwarfs", "am", "multi"), it_("space-mountain", "pm", "multi")] },
+        { date: "2027-05-02", morningPark: "MK", eveningPark: "MK", items: [it_("seven-dwarfs", "am", "multi"), it_("big-thunder", "pm", "multi")] },
       ],
     };
     const ll = bookingSteps(p, rideById).find((s) => s.id === "ll")!;

@@ -1,7 +1,7 @@
 import type { Ride } from "../types";
 
 /** 時短パス（Lightning Lane）の対象を公式サイトで最後に確認した日 */
-export const LL_VERIFIED_AT = "2026-10-12";
+export const LL_VERIFIED_AT = "2026-12-29";
 
 export type LlKind = "singleOnly" | "multiTier1" | "multi" | "none";
 

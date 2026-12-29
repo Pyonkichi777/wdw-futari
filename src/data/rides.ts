@@ -1019,7 +1019,8 @@ const BASE_RIDES: readonly Ride[] = [
     intensity: "中",
     tags: ["高速", "暗い"],
     lightningLane: "multi",
-    multiPassTier: 1,
+    multiPassTier: 2,
+    caution: "Multi Pass の人気グループは2027-01-10まで。2027-01-11からはそのほかのグループ（公式の時短パスのページ、2026-12-29確認）",
     singleRider: false,
     inTokyo: true,
     earlyEntry: true,
@@ -1126,6 +1127,7 @@ const BASE_RIDES: readonly Ride[] = [
     inTokyo: true,
     earlyEntry: false,
     description: "海賊が海を支配していた時代へのボートの旅。東京より短め。",
+    caution: "2027-01-11から改装のため休止（公式の時短パスのページ、2026-12-29確認）。再開日は未発表で、5月に乗れない可能性がある",
   },
   {
     id: "small-world",
