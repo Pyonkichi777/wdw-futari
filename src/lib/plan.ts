@@ -77,6 +77,8 @@ export interface Plan {
   valuePerHour?: number;
   /** Single Pass を買わない（並ぶ）と決めた乗り物 */
   skipSingle?: string[];
+  /** 朝イチで乗るが、保険で Single Pass も買うと決めたもの（"日付:rideId"） */
+  insureSingle?: string[];
   updatedBy: PersonId | null;
   updatedAt: number | null;
 }
@@ -455,6 +457,15 @@ export function addForced(plan: Plan, rideId: string, to: { date: string; slot: 
 }
 
 /** 作戦を組み直した後に、前の作戦で手で入れたもの（forced）を同じ日・時間・乗り方に戻す（組み直しで消さない） */
+/** 保険の Single Pass（朝イチで乗るものを、念のため買う）を入れる／外す。キーは "日付:rideId" */
+export function setInsureSingle(plan: Plan, key: string, on: boolean): Plan {
+  const cur = new Set(plan.insureSingle ?? []);
+  if (on) cur.add(key);
+  else cur.delete(key);
+  const { insureSingle: _old, ...rest } = plan;
+  return cur.size > 0 ? { ...rest, insureSingle: [...cur] } : rest;
+}
+
 /** メモの長さの上限（文字） */
 export const MEMO_MAX = 1000;
 
@@ -861,6 +872,7 @@ export function parsePlan(data: unknown): Plan {
       return Object.keys(prices).length > 0 ? { prices } : {};
     })(),
     ...(typeof d.valuePerHour === "number" && d.valuePerHour > 0 && d.valuePerHour < 10000 ? { valuePerHour: d.valuePerHour } : {}),
+    ...(Array.isArray(d.insureSingle) && d.insureSingle.some((x: unknown) => typeof x === "string") ? { insureSingle: d.insureSingle.filter((x: unknown): x is string => typeof x === "string") } : {}),
     ...(Array.isArray(d.skipSingle) && d.skipSingle.some((x: unknown) => typeof x === "string") ? { skipSingle: d.skipSingle.filter((x: unknown): x is string => typeof x === "string") } : {}),
     ...(Array.isArray(d.keptLow) && d.keptLow.some((x: unknown) => typeof x === "string") ? { keptLow: d.keptLow.filter((x: unknown): x is string => typeof x === "string") } : {}),
     updatedBy: d.updatedBy === "toshi" || d.updatedBy === "tsuma" ? d.updatedBy : null,

@@ -55,8 +55,8 @@ export function reservationTasks(plan: Plan, rideById: (id: string) => Ride | un
       if (it.method === "single") {
         out.push({ id: `sp:${d.date}:${r.id}`, kind: "single", rideIds: [r.id], title: `${md(d.date)} Single Pass を買う: ${r.nameJa}`, detail: "1本ずつ有料。売り切れることがあるので予約開始と同時に", opens: llOpens, pick: `${md(d.date)} ${hint(r.id)}` });
       }
-      // 保険の Single Pass は、Multi Pass を使う日だけ案内する（使わない日は費用を抑えるため、朝イチで乗るものは買わない）
-      if (it.method === "early" && r.lightningLane === "single" && d.multiPass === true) {
+      // 保険の Single Pass は、2人が「保険で買う」と決めたものだけ（費用を抑えるため、朝イチで乗るものは初めは買わない）
+      if (it.method === "early" && r.lightningLane === "single" && (plan.insureSingle ?? []).includes(`${d.date}:${r.id}`)) {
         out.push({
           id: `spo:${d.date}:${r.id}`,
           kind: "singleOptional",
@@ -193,7 +193,8 @@ export function bookingSteps(plan: Plan, rideById: (id: string) => Ride | undefi
       notes: [],
     });
   }
-  if (ll.length > 0) {
+  // 時短パスの手順はいつも出す（買わない日も、日ごとの表で「この日は買う」を選べるように）
+  if (plan.days.length > 0) {
     steps.push({
       id: "ll",
       title: "時短パスの購入・事前予約",

@@ -4977,3 +4977,77 @@ details#plan-check > summary {
   padding: 0 2px !important;
   font-size: 0.85rem;
 }
+/* 予約: 時短パスの購入の表 */
+.pass-buy {
+  margin: 10px 0;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.pb-days {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.pb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.9rem;
+}
+.pb-row {
+  display: grid;
+  grid-template-columns: 4.6rem 1fr auto;
+  align-items: start;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 0.82rem;
+}
+.pb-row.buy {
+  box-shadow: inset 3px 0 0 #e5485e;
+}
+.pb-kind {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--muted);
+}
+.pb-what small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+.pb-what .pb-warn {
+  color: #d79a00;
+}
+.pb-what .pb-done {
+  color: #2e9e5b;
+  font-weight: 700;
+}
+.pb-act {
+  display: grid;
+  gap: 4px;
+  justify-items: end;
+}
+.pb-total {
+  margin: 6px 0;
+  font-size: 0.9rem;
+}
+.pb-row {
+  grid-template-columns: 1fr auto;
+  grid-template-areas: "kind act" "what what";
+}
+.pb-row > .pb-kind { grid-area: kind; align-self: center; }
+.pb-row > .pb-what { grid-area: what; }
+.pb-row > .pb-act,
+.pb-row > .mini { grid-area: act; }
+.pb-act {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}

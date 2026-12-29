@@ -25,6 +25,7 @@ describe("動線（近い順）", () => {
 describe("予約が必要なもの", () => {
   const plan: Plan = {
     updatedBy: null,
+    insureSingle: ["2027-05-03:rise-of-the-resistance"],
     updatedAt: null,
     days: [
       { date: "2027-05-03", morningPark: "HS", eveningPark: "HS", multiPass: true, items: [it_("slinky-dog", "am", "multi"), it_("rise-of-the-resistance", "early", "early")] },
@@ -33,7 +34,7 @@ describe("予約が必要なもの", () => {
   };
   const tasks = reservationTasks(plan, rideById);
   it("レストラン → Multi Pass → Single Pass の順。予約のいらない店は入らない", () => {
-    // 保険の Single Pass は Multi Pass を使う日だけ（5/3 のライズ）
+    // 保険の Single Pass は、2人が保険で買うと決めたものだけ（5/3 のライズ）
     expect(tasks.map((t) => t.kind)).toEqual(["dining", "multi", "single", "singleOptional"]);
     expect(tasks.some((t) => t.title.includes("エブリシング・ポップ"))).toBe(false);
   });
@@ -82,7 +83,7 @@ describe("必須度と保険の Single Pass", () => {
     expect(necessityOf(["b", "a"], votes)).toBe("both");
   });
   it("朝イチの Single Pass 対象（アバター等）は、任意の保険として一覧に出る", () => {
-    const plan: Plan = { updatedBy: null, updatedAt: null, days: [{ date: "2027-05-04", morningPark: "AK", eveningPark: "AK", multiPass: true, items: [it_("flight-of-passage", "early", "early")] }] };
+    const plan: Plan = { updatedBy: null, updatedAt: null, insureSingle: ["2027-05-04:flight-of-passage"], days: [{ date: "2027-05-04", morningPark: "AK", eveningPark: "AK", items: [it_("flight-of-passage", "early", "early")] }] };
     const t = reservationTasks(plan, rideById);
     expect(t.map((x) => x.kind)).toEqual(["singleOptional"]);
     expect(t[0]?.title).toContain("任意");

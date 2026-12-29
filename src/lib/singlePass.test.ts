@@ -57,3 +57,17 @@ describe("Multi Pass を使わない（Single Pass と開園前入園・並ぶ�
     expect(reds.every((w) => w.fix !== undefined && w.fix !== null)).toBe(true);
   });
 });
+
+describe("予約の時短パスの手順", () => {
+  it("買うものがなくても時短パスの手順は出る。保険の Single Pass は2人が決めたものだけ", async () => {
+    const { bookingSteps } = await import("./reservations");
+    const { setInsureSingle } = await import("./plan");
+    const plan = buildPlan(consensus, rideById, TRIP.parkDays);
+    expect(bookingSteps(plan, rideById).some((s) => s.id === "ll")).toBe(true);
+    const fopDay = plan.days.find((d) => d.items.some((i) => i.rideId === "flight-of-passage" && i.method === "early"))!;
+    const ins = setInsureSingle(plan, `${fopDay.date}:flight-of-passage`, true);
+    expect(reservationTasks(ins, rideById).some((t) => t.kind === "singleOptional" && t.rideIds[0] === "flight-of-passage")).toBe(true);
+    expect(parsePlan(JSON.parse(JSON.stringify(ins))).insureSingle).toEqual([`${fopDay.date}:flight-of-passage`]);
+    expect(setInsureSingle(ins, `${fopDay.date}:flight-of-passage`, false).insureSingle).toBeUndefined();
+  });
+});

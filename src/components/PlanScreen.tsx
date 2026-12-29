@@ -7,7 +7,7 @@ const EE_VERIFIED_AT = "2026-12-29";
 import { LlStatusNote } from "./LlStatusNote";
 import { TripBox } from "./TripBox";
 import { StrategyPanel } from "./StrategyPanel";
-import { applyStrategies } from "../lib/strategies";
+import { SALES_TAX, applyStrategies } from "../lib/strategies";
 import { newDaySaveId, restoreDay, type DaySave } from "../lib/daySaves";
 import { rideRanks } from "../lib/popularity";
 import { RIDES } from "../data/rides";
@@ -22,7 +22,6 @@ import { rideById } from "../data/rides";
 import { ITINERARY, TRIP } from "../data/trip";
 import { ScheduleHero } from "./ScheduleHero";
 import { nextAction, type NextAction } from "../lib/nextAction";
-import { lightningLaneOpensJst } from "../lib/dining";
 import {
   unpinItem,
   setShop,
@@ -30,6 +29,7 @@ import {
   setBuffer,
   setItemAt,
   setItemMemo,
+  setInsureSingle,
   keepMemos,
   setBufferAll,
   BUFFER_OPTIONS,
@@ -66,7 +66,7 @@ import {
   WHEN_LABEL,
 } from "../lib/plan";
 import { checkPlan, fixAllReds, type PlanWarning } from "../lib/planChecks";
-import { clock, dayTimes, type FixedTimes, type TimeHint } from "../lib/bookTimes";
+import { clock, dayTimes, timeHints, type FixedTimes, type TimeHint } from "../lib/bookTimes";
 import { toMinutes, type HoursFeed } from "../lib/hours";
 import { newSnapshotId, type PlanSnapshot } from "../lib/snapshots";
 import { SnapshotPanel } from "./SnapshotPanel";
@@ -74,7 +74,7 @@ import { PlanTextPanel } from "./PlanTextPanel";
 import { CROWD_ICON, CROWD_LABEL, CROWD_SOURCE, crowdInfo, type CrowdFeed } from "../lib/crowd";
 import { applyFix, excludeAllLow, skipUnplaced } from "../lib/planFixes";
 import { optimizePlan, routeDay, rebuildDay } from "../lib/route";
-import { bookingSteps, daysUntil, isHardToBook, llDayDifficulty } from "../lib/reservations";
+import { bookingSteps, daysUntil, isHardToBook } from "../lib/reservations";
 import { voteLabel, type AllVotes } from "../lib/consensus";
 import { fixedTimesFor, type Checks } from "../lib/checks";
 import { dayAdvice } from "../lib/dayAdvice";
@@ -600,7 +600,28 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
 
       {view === "rsv" && (
         <>
-          <ReservationPanel plan={plan} checks={checks} onCheck={onCheck} onGotTime={onGotTime} votes={votes} onZukan={onZukan} hours={hours} />
+          <ReservationPanel
+            plan={plan}
+            checks={checks}
+            onCheck={onCheck}
+            onGotTime={onGotTime}
+            votes={votes}
+            onZukan={onZukan}
+            hours={hours}
+            pass={{
+              onDay: (date, on) => save((p) => setDayMultiPass(p, date, on, rideById)),
+              onSingle: (date, id, buy) =>
+                save((p) => {
+                  const skip = new Set(p.skipSingle ?? []);
+                  if (buy) skip.delete(id);
+                  else skip.add(id);
+                  const { skipSingle: _s, ...rest } = p;
+                  return rebuildDay(skip.size > 0 ? { ...rest, skipSingle: [...skip] } : rest, date, items, rideById);
+                }),
+              onInsure: (key, on) => save((p) => setInsureSingle(p, key, on)),
+              onPrice: (kind, key, price) => save((p) => setPassPrice(p, kind, key, price)),
+            }}
+          />
           <LightningLaneGuide />
         </>
       )}
@@ -2259,41 +2280,113 @@ function PassPanel({
   );
 }
 
-/** A7 時短パス段取り表（作戦から自動で作る） */
-function LightningLaneSheet({ plan }: { plan: Plan }) {
-  const rows = plan.days
-    .map((d) => {
-      const pick = (m: Method): Ride[] => d.items.filter((i) => i.method === m).flatMap((i) => rideById(i.rideId) ?? []);
-      return { d, multi: pick("multi"), extra: pick("multiExtra"), single: pick("single") };
-    })
-    .filter((r) => r.multi.length + r.extra.length + r.single.length > 0);
-  // 取りにくい日から予約する（予約の段取りと同じ基準。同点なら日付順）
-  const ordered = [...rows].sort((a, b) => llDayDifficulty(b.d, rideById) - llDayDifficulty(a.d, rideById) || a.d.date.localeCompare(b.d.date));
-  if (ordered.length === 0) return null;
+interface PassBuyActions {
+  onDay: (date: string, on: boolean) => void;
+  onSingle: (date: string, rideId: string, buy: boolean) => void;
+  onInsure: (key: string, on: boolean) => void;
+  onPrice: (kind: "multi" | "single", key: string, price: number | null) => void;
+}
+
+/**
+ * 時短パスの購入の表（予約の手順の中）: 5日分すべての日に Multi Pass の行（買う／買わないと理由・この日は買う）、
+ * Single Pass（買う・買わない）と保険の Single Pass（朝イチで乗るもの、任意）、値段の入力と合計
+ */
+function PassBuyTable({ plan, checks, hours, act }: { plan: Plan; checks: Checks; hours: HoursFeed | null; act: PassBuyActions }) {
+  const singles = singleValues(plan, rideById);
+  const insured = new Set(plan.insureSingle ?? []);
+  let total = 0;
+  const rows = plan.days.map((d) => {
+    const v = multiValue(plan, d.date, rideById);
+    const on = d.multiPass === true;
+    if (on && v) total += v.price;
+    const t = timeHints(d, rideById, hours);
+    const pre = d.items.filter((i) => i.method === "multi").flatMap((i) => {
+      const r = rideById(i.rideId);
+      return r ? [`${r.multiPassTier === 1 && r.park !== "AK" ? "★" : ""}${r.nameJa} ${t.get(r.id) ? clock(t.get(r.id)!.at) : ""}`] : [];
+    });
+    const sp = singles.filter((x) => x.date === d.date);
+    for (const x of sp) if (x.item.method === "single" || (x.item.method === "early" && insured.has(singleKey(d.date, x.ride.id)))) total += x.value.price;
+    return { d, v, on, pre, sp };
+  });
+  const done = (id: string): boolean => checks[id] !== undefined;
   return (
-    <details className="ll-sheet">
-      <summary>⚡ 日ごとのまとめ（時短パスの段取り表）</summary>
-      <p className="note">
-        予約開始: <strong>{lightningLaneOpensJst(TRIP.checkIn)}（日本時間）</strong>。Single Pass は日付に関係なく最初に買い、Multi Pass は下の順番（取りにくい日から）で予約します。上の一覧と同じ順番です。
-      </p>
-      <ol>
-        {ordered.map(({ d, multi, extra, single }) => (
+    <div className="pass-buy">
+      <p className="pass-sub">日ごとに買うものを決める（ここで切り替えると、作戦の乗り方もその場で替わります）</p>
+      <ul className="pb-days">
+        {rows.map(({ d, v, on, pre, sp }) => (
           <li key={d.date}>
-            <strong>
-              {dayLabel(d.date)} {parkName(d.morningPark)}
-            </strong>
-            {multi.length > 0 && (
-              <p>
-                Multi Pass 事前予約: {multi.map((r) => `${r.multiPassTier === 1 && r.park !== "AK" ? "★" : ""}${r.nameJa}`).join("、")}
-              </p>
-            )}
-            {extra.length > 0 && <p className="note">1本使った後の追加予約: {extra.map((r) => r.nameJa).join("、")}</p>}
-            {single.length > 0 && <p>Single Pass（有料・売り切れ注意）: {single.map((r) => r.nameJa).join("、")}</p>}
+            <div className="pb-head">
+              <strong>
+                {dayLabel(d.date)} {PARK_SHORT[d.morningPark]}
+              </strong>
+              <PriceInput value={plan.prices?.multi?.[d.date]} placeholder={MULTI_PASS_PRICE_EXAMPLE[d.morningPark]} label={`${dayLabel(d.date)}の Multi Pass の値段`} onSave={(x) => act.onPrice("multi", d.date, x)} />
+            </div>
+            <div className={on ? "pb-row buy" : "pb-row"}>
+              <span className="pb-kind">Multi Pass</span>
+              <span className="pb-what">
+                {on ? (
+                  <>
+                    <strong>✅ 買う</strong>
+                    {v && `（2人 $${v.price}${v.entered ? "" : "（例）"}）`}
+                    {v && v.verdict === "skip" && v.perHour !== null && <small className="pb-warn">割高（1時間あたり ${Math.round(v.perHour)}）</small>}
+                    {done(`mp:${d.date}`) && <small className="pb-done">✓ 済</small>}
+                    {pre.length > 0 && <small className="pb-pre">事前予約: {pre.join(" ／ ")}</small>}
+                  </>
+                ) : (
+                  <>
+                    <strong>— 買わない</strong>
+                    {v && v.minutes > 0 && v.perHour !== null && <small>（{v.verdict === "buy" ? "お得" : "見送り"}: 2人 ${v.price}・1時間あたり ${Math.round(v.perHour)}）</small>}
+                    {v && v.verdict === "buy" && <small className="pb-warn">🟡 Multi Pass がお得（2人 ${v.price}）</small>}
+                    {(!v || v.minutes === 0) && <small>（Multi Pass で短くなる予定なし）</small>}
+                  </>
+                )}
+              </span>
+              <button className="mini" onClick={() => act.onDay(d.date, !on)}>
+                {on ? "この日は買わない" : "この日は買う"}
+              </button>
+            </div>
+            {sp.map((x) => {
+              const key = singleKey(d.date, x.ride.id);
+              const early = x.item.method === "early";
+              const buy = x.item.method === "single";
+              const ins = early && insured.has(key);
+              return (
+                <div key={key} className={buy || ins ? "pb-row buy" : "pb-row"}>
+                  <span className="pb-kind">{early ? "保険（任意）" : "Single Pass"}</span>
+                  <span className="pb-what">
+                    <strong>
+                      {buy || ins ? "✅ 買う" : early ? "朝イチで乗る" : "— 買わない"}: {x.ride.nameJa}
+                    </strong>
+                    {early ? (
+                      <small>（故障で朝イチに乗れなかったときの保険。2人 ${x.value.price}{x.value.entered ? "" : "（例）"}）</small>
+                    ) : (
+                      <small>
+                        （2人 ${x.value.price}
+                        {x.value.entered ? "" : "（例）"}・{hoursText(x.value.minutes).replace("約", "")}短く{x.value.perHour !== null ? `・1時間あたり $${Math.round(x.value.perHour)}` : ""}）
+                      </small>
+                    )}
+                    {!early && !buy && x.value.verdict === "buy" && <small className="pb-warn">🟡 買い得</small>}
+                    {(done(`sp:${d.date}:${x.ride.id}`) || done(`spo:${d.date}:${x.ride.id}`)) && <small className="pb-done">✓ 済</small>}
+                  </span>
+                  <span className="pb-act">
+                    <PriceInput value={plan.prices?.single?.[key]} placeholder={SINGLE_PASS_PRICE_EXAMPLE[x.ride.id] ?? 20} label={`${x.ride.nameJa}の Single Pass の値段`} onSave={(pr) => act.onPrice("single", key, pr)} />
+                    <button className="mini" onClick={() => (early ? act.onInsure(key, !ins) : act.onSingle(d.date, x.ride.id, !buy))}>
+                      {buy || ins ? "買わない" : "買う"}
+                    </button>
+                  </span>
+                </div>
+              );
+            })}
           </li>
         ))}
-      </ol>
-      <p className="note">★＝ティア1（人気グループ。事前予約は1日1本まで）</p>
-    </details>
+      </ul>
+      <p className="pb-total">
+        買う予定の合計: 2人で約 <strong>${Math.round(total * (1 + SALES_TAX))}</strong>（税込み目安。税抜き ${total}）
+      </p>
+      <Info>
+        値段は旅行の21日前（4/10〜4/14）から公式アプリ「My Disney Experience」で見られます。見えたら1人分を入れてください（入れるまでは2026年の例）。判定の基準（2人で1時間あたりいくらまで払うか）は「⚙ 調整 → 🎟 時短パス」で変えられます。買ったら、下の手順の「済」を押してください。
+      </Info>
+    </div>
   );
 }
 
@@ -2373,6 +2466,7 @@ function ReservationPanel({
   onZukan,
   hours,
   onGotTime,
+  pass,
 }: {
   plan: Plan;
   checks: Checks;
@@ -2381,6 +2475,7 @@ function ReservationPanel({
   votes: AllVotes;
   onZukan: (rideId: string, anchor: string) => void;
   hours: HoursFeed | null;
+  pass: PassBuyActions;
 }) {
   const [need, setNeed] = useState<NeedFilter>("ALL");
   const steps = bookingSteps(plan, rideById, hours).map((st) => ({ ...st, tasks: st.tasks.map((t) => ({ ...t, need: necessityOf(t.rideIds, votes) })) }));
@@ -2500,7 +2595,7 @@ function ReservationPanel({
                 <ol className="rsv-list">{doneList.map(taskItem)}</ol>
               </details>
             )}
-            {st.id === "ll" && <LightningLaneSheet plan={plan} />}
+            {st.id === "ll" && <PassBuyTable plan={plan} checks={checks} hours={hours} act={pass} />}
             {st.notes.length > 0 && (
               <ul className="rsv-notes">
                 {st.notes.map((n) => (
