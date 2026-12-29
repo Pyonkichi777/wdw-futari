@@ -3,6 +3,8 @@ import { LL_LONG, LL_SHORT, LL_VERIFIED_AT, llKind, type LlKind } from "../lib/l
 import { llStatus } from "../lib/llLive";
 import { LlStatusNote } from "./LlStatusNote";
 import { TripBox } from "./TripBox";
+import { StrategyPanel } from "./StrategyPanel";
+import { applyStrategies } from "../lib/strategies";
 import { newDaySaveId, restoreDay, type DaySave } from "../lib/daySaves";
 import { rideRanks } from "../lib/popularity";
 import { RIDES } from "../data/rides";
@@ -670,7 +672,17 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
                 })
               } />
           </TuneGroup>
-          <TuneGroup id="pass" title="🎟 時短パス" sub="Multi Pass・Single Pass の損得と値段">
+          <TuneGroup id="pass" title="🎟 時短パス" sub="回り方の案と見積もり・Multi Pass・Single Pass の損得と値段">
+            <StrategyPanel
+              plan={plan}
+              consensus={items}
+              onApply={(picks, label) => {
+                if (!window.confirm(`「${label}」を作戦に当てます（並び順はそのまま。乗り方・足す・外すだけ）。今の作戦は「💾 保存」に自動で残します。よろしいですか？`)) return;
+                // 当てる前の作戦を自動で保存（いっぱいなら自分のいちばん古い保存と入れ替える）
+                void onSaveSnapshot({ id: newSnapshotId(), by: me, savedAt: Date.now(), name: `案を当てる前（自動）`, plan: { ...plan, updatedBy: me, updatedAt: Date.now() } }, true).catch(() => undefined);
+                save((p) => applyStrategies(p, picks, me));
+              }}
+            />
             <PassPanel
               plan={plan}
               onDay={(date, on) => save((p) => setDayMultiPass(p, date, on, rideById))}

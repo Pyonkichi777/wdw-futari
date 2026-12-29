@@ -4753,3 +4753,86 @@ details#plan-check > summary {
   display: block;
   margin: 0 0 4px auto;
 }
+/* 回り方の案と見積もり */
+.strategy-panel h4 {
+  margin: 0 0 8px;
+}
+.st-table-wrap {
+  overflow-x: auto;
+}
+.st-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.74rem;
+}
+.st-table th,
+.st-table td {
+  padding: 5px 3px;
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+  vertical-align: middle;
+}
+.st-table tbody th {
+  text-align: left;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.st-table thead th {
+  font-size: 0.72rem;
+}
+.st-table .mini {
+  font-size: 0.68rem;
+  padding: 4px 6px;
+}
+.st-days {
+  margin: 10px 0 4px;
+}
+.st-days > summary {
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.st-days ul {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.st-day-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.85rem;
+}
+.st-day-head select {
+  max-width: 60%;
+  font-size: 0.78rem;
+  padding: 4px 6px;
+  border-radius: 8px;
+}
+.st-days small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+.st-mix {
+  margin: 6px 0;
+  font-size: 0.85rem;
+}
+.st-table {
+  table-layout: fixed;
+}
+.st-table thead th:first-child,
+.st-table tbody th {
+  width: 24%;
+}
+.st-table .st-icon {
+  display: block;
+  font-size: 1rem;
+}
+.st-table td {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
