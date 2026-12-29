@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { LL_LONG, LL_SHORT, LL_VERIFIED_AT, llKind, type LlKind } from "../lib/lightningLane";
+import { llStatus } from "../lib/llLive";
+import { LlStatusNote } from "./LlStatusNote";
 import { RIDES } from "../data/rides";
 import { DAY_LIMIT_MINUTES, TRANSPORT_LABEL, dayTimeline, hoursText, travel } from "../lib/timing";
 import { MULTI_PASS_PRICE_EXAMPLE } from "../lib/passCompare";
@@ -1737,6 +1739,7 @@ function PassPanel({
       <p className="note">
         日ごとに <strong>Multi Pass</strong> を使うか、乗り物ごとに <strong>Single Pass</strong>（対象の5本だけ）を買うかを、2人分の値段と減る並ぶ時間で比べます。朝イチ（開園前入園）で乗るものは Single Pass を買いません。
       </p>
+      <LlStatusNote />
       <label className="vph">
         基準: 2人で並ぶ時間を1時間減らすのに
         <span>
@@ -1876,8 +1879,9 @@ function LightningLaneGuide() {
     <details className="plan-day ll-guide">
       <summary>
         <strong>📋 時短パスで乗れる乗り物の一覧</strong>
-        <span className="note">（公式サイトで{LL_VERIFIED_AT}に確認）</span>
+        <span className="note">（公式サイトで{llStatus.checkedAt ?? LL_VERIFIED_AT}に確認）</span>
       </summary>
+      <LlStatusNote />
       <p className="note">
         Multi Pass（1日ごとに買う。事前予約3本＋使ったら追加予約）と Single Pass（1本ずつ買う）は<strong>別物</strong>です。Single Pass専用の乗り物は、Multi Passを持っていても時短の列には入れません。
       </p>

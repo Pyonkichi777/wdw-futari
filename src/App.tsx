@@ -1,6 +1,8 @@
 import { THEME_LABEL, nextTheme, readTheme, saveTheme, type Theme } from "./lib/theme";
 import type { PlanSnapshot } from "./lib/snapshots";
 import { fetchHoursFeed, type HoursFeed } from "./lib/hours";
+import { fetchLlFeed, takeLlFeed } from "./lib/llLive";
+import { RIDES } from "./data/rides";
 import { fetchCrowdFeed, type CrowdFeed } from "./lib/crowd";
 import { useEffect, useMemo, useState } from "react";
 import { ConsensusScreen } from "./components/ConsensusScreen";
@@ -164,6 +166,22 @@ function Main({ me, store, banner, onSwitch, switchLabel }: { me: PersonId; stor
     let alive = true;
     fetchHoursFeed().then(
       (f) => alive && setHours(f),
+      () => undefined,
+    );
+    return () => {
+      alive = false;
+    };
+  }, []);
+  // 公式の時短パスの対象（public/ll.json。毎朝の巡回が公式から取り込む）。読み込んだら乗り物の区分を公式の最新に合わせて描き直す
+  const [, setLlAt] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    fetchLlFeed().then(
+      (f) => {
+        if (!alive || !f) return;
+        takeLlFeed(f, RIDES);
+        setLlAt(f.fetchedAt);
+      },
       () => undefined,
     );
     return () => {

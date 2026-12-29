@@ -5,6 +5,7 @@ import type { Votes } from "../types";
 import type { Method, Plan, Slot } from "../lib/plan";
 import { PlanAdd } from "./PlanAdd";
 import { PopularRanking } from "./PopularRanking";
+import { LlStatusNote } from "./LlStatusNote";
 import { RideCard } from "./RideCard";
 import { useRideFocus, type RideFocus } from "./useRideFocus";
 import { ListFilterBar } from "./ListFilterBar";
@@ -34,6 +35,7 @@ export function Encyclopedia({ myVotes, focus, onGoVote, plan, onAddToPlan, onGo
         <p className="note">
         4パークの乗り物・ショー・パレード・夜のショー・散策路・キャラクターグリーティング・キャラクターダイニングの全{RIDES.length}件。身長制限・時短パス・開園前入園は{DATA_AS_OF}に公式サイトで確認した内容で、出発1ヶ月前に再確認します。
         </p>
+        <LlStatusNote />
       </details>
       <ListFilterBar filters={filters} onChange={setFilters} base={base} myVotes={myVotes} />
       <PopularRanking
