@@ -209,6 +209,19 @@ describe("1日に何回もあるショー", () => {
   });
 });
 
+describe("ヴィランズ（40分おきのショー）", () => {
+  it("10:30〜19:50 の40分おき。間に合う回を選び、最後の回に間に合わなければ🔴", () => {
+    const d = (startAt: string): DayPlan => ({ date: "2027-05-03", morningPark: "HS", eveningPark: "HS", rest: { mode: "none" }, items: [{ rideId: "rise-of-the-resistance", slot: "early", method: "early" }, { rideId: "tower-of-terror", slot: "pm", method: "standby", startAt }, { rideId: "villains-unfairly-ever-after", slot: "pm", method: "show" }] });
+    const ok = dayTimes(d("17:00"), rideById).hints.get("villains-unfairly-ever-after")!;
+    expect(ok.showFixed).toBe(true);
+    expect(((ok.at - (10 * 60 + 30)) % 40)).toBe(0);
+    expect(ok.late).toBeUndefined();
+    const late = dayTimes(d("19:50"), rideById).hints.get("villains-unfairly-ever-after")!;
+    expect(late.at).toBe(19 * 60 + 50);
+    expect(late.late).toBe(true);
+  });
+});
+
 describe("昼のパレード", () => {
   it("フェスティバル・オブ・ファンタジーは1日1回 15:00 に固定（前の予定の直後に置かない）", () => {
     const d: DayPlan = { date: "2027-05-02", morningPark: "MK", eveningPark: "MK", rest: { mode: "none" }, items: [{ rideId: "seven-dwarfs", slot: "early", method: "early" }, { rideId: "festival-of-fantasy", slot: "pm", method: "show" }] };
