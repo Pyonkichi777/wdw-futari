@@ -4406,3 +4406,39 @@ button.sched-tile:active .sched-icon { transform: scale(0.94); }
   :root:not([data-theme="light"]) .pl-tags > .pl-top10,
   :root:not([data-theme="light"]) .sheet-tags .pl-top10 { background: #4a1f36; color: #ffb3d0; }
 }
+/* 1日（パーク）ごとの保存 */
+.day-saves {
+  margin: 8px 0;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.day-saves summary {
+  font-weight: 800;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+.day-saves ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.day-saves li {
+  display: grid;
+  gap: 4px;
+}
+.ds-name {
+  font-weight: 700;
+  font-size: 0.88rem;
+}
+.ds-name small {
+  display: block;
+  font-weight: 400;
+  color: var(--muted);
+}
+.ds-actions {
+  display: flex;
+  gap: 6px;
+}

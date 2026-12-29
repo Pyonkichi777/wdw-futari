@@ -2,6 +2,7 @@ import { THEME_LABEL, nextTheme, readTheme, saveTheme, type Theme } from "./lib/
 import type { PlanSnapshot } from "./lib/snapshots";
 import { fetchHoursFeed, type HoursFeed } from "./lib/hours";
 import { fetchLlFeed, takeLlFeed } from "./lib/llLive";
+import type { DaySave } from "./lib/daySaves";
 import { RIDES } from "./data/rides";
 import { fetchCrowdFeed, type CrowdFeed } from "./lib/crowd";
 import { useEffect, useMemo, useState } from "react";
@@ -190,6 +191,8 @@ function Main({ me, store, banner, onSwitch, switchLabel }: { me: PersonId; stor
   }, []);
   const [snapshots, setSnapshots] = useState<PlanSnapshot[]>([]);
   useEffect(() => store.subscribeSnapshots(setSnapshots), [store]);
+  const [daySaves, setDaySaves] = useState<DaySave[]>([]);
+  useEffect(() => store.subscribeDaySaves(setDaySaves), [store]);
   const [photo, setPhoto] = useState<string | null>(null);
   // 画面の明るさ（自動／ライト／ダーク）。端末ごとに覚える
   const [theme, setThemeState] = useState<Theme>(() => readTheme());
@@ -340,6 +343,9 @@ function Main({ me, store, banner, onSwitch, switchLabel }: { me: PersonId; stor
             snapshots={snapshots}
             onSaveSnapshot={(snap, replace) => store.saveSnapshot(snap, replace)}
             onDeleteSnapshot={(id) => store.deleteSnapshot(id, me).catch(report)}
+            daySaves={daySaves}
+            onSaveDay={(item) => store.saveDaySave(item).catch(report)}
+            onDeleteDaySave={(id) => store.deleteDaySave(id).catch(report)}
           />
         )}
         {tab === "news" && <NewsScreen plan={plan} hours={hours} crowd={crowd} />}

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointer
 import { LL_LONG, LL_SHORT, LL_VERIFIED_AT, llKind, type LlKind } from "../lib/lightningLane";
 import { llStatus } from "../lib/llLive";
 import { LlStatusNote } from "./LlStatusNote";
+import { newDaySaveId, restoreDay, targetDay, type DaySave } from "../lib/daySaves";
 import { rideRanks } from "../lib/popularity";
 import { RIDES } from "../data/rides";
 import { DAY_LIMIT_MINUTES, TRANSPORT_LABEL, dayTimeline, hoursText, travel } from "../lib/timing";
@@ -98,6 +99,10 @@ interface Props {
   snapshots: readonly PlanSnapshot[];
   onSaveSnapshot: (snap: PlanSnapshot, replaceOldestOwn: boolean) => Promise<void>;
   onDeleteSnapshot: (id: string) => Promise<void>;
+  /** 1日（そのパーク）ごとの保存 */
+  daySaves: readonly DaySave[];
+  onSaveDay: (item: DaySave) => Promise<void>;
+  onDeleteDaySave: (id: string) => Promise<void>;
 }
 
 const parkDayLabels = ITINERARY.filter((d) => d.park).map((d) => d.date);
@@ -119,7 +124,7 @@ export function methodsFor(r: Ride, multiPass = true): Method[] {
 }
 
 /** A5 日割り作戦ボード＋自動チェック＋A7 時短パス段取り表 */
-export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, votes, checks, onCheck, onGotTime, onZukan, crowd, hours, snapshots, onSaveSnapshot, onDeleteSnapshot }: Props) {
+export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, votes, checks, onCheck, onGotTime, onZukan, crowd, hours, snapshots, onSaveSnapshot, onDeleteSnapshot, daySaves, onSaveDay, onDeleteDaySave }: Props) {
   const [editing, setEditing] = useState<string | null>(null);
   const [here, setHere] = useState<ParkId | "HOTEL" | null>(null);
   const [leftOpen, setLeftOpen] = useState(false);
@@ -445,6 +450,28 @@ export function PlanScreen({ me, consensus, plan: stored, onUpdate, pending, vot
                 return others === 0 ? rebuildDay(next, sel.date, items, rideById) : next;
               })
             }
+            daySaves={daySaves.filter((s) => s.park === sel.morningPark)}
+            me={me}
+            onSaveDay={() => {
+              const name = window.prompt(`${dayLabel(sel.date)}（${parkName(sel.morningPark)}）の作戦に名前を付けて保存します`, `${parkName(sel.morningPark)} ${new Date().toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}`);
+              if (name === null) return;
+              void onSaveDay({ id: newDaySaveId(), by: me, savedAt: Date.now(), name: name.trim() || parkName(sel.morningPark), park: sel.morningPark, day: sel });
+            }}
+            onRestoreDay={(ds) => {
+              const target = targetDay(plan, ds);
+              if (!target) {
+                window.alert(`今の作戦には${parkName(ds.park)}の日がありません`);
+                return;
+              }
+              if (!window.confirm(`「${ds.name}」を${dayLabel(target.date)}（${parkName(ds.park)}）に戻します。この日の今の作戦は「戻す前の自動保存」として残します。よろしいですか？`)) return;
+              // 戻す前のその日を自動で残す（間違えて戻しても元に戻せる）
+              void onSaveDay({ id: newDaySaveId(), by: me, savedAt: Date.now(), name: `戻す前の自動保存（${dayLabel(target.date)}）`, park: ds.park, day: target, auto: true });
+              save((p) => restoreDay(p, ds)?.plan ?? p);
+              setSelDate(target.date);
+            }}
+            onDeleteDaySave={(id) => {
+              if (window.confirm("この保存を消します。よろしいですか？")) void onDeleteDaySave(id);
+            }}
             onRebuildDay={() => {
               if (window.confirm(`${dayLabel(sel.date)}の予定の乗り方・時間の枠・並びを組み直します（予定は減らしません。食事・自分で決めた時刻・お土産・余裕はそのまま）。よろしいですか？`))
                 save((p) => rebuildDay(p, sel.date, items, rideById));
@@ -886,6 +913,11 @@ function DayCard({
   earlyPickId,
   onEarlyPick,
   onRebuildDay,
+  daySaves,
+  me,
+  onSaveDay,
+  onRestoreDay,
+  onDeleteDaySave,
   onMove,
   onRemove,
   onZukan,
@@ -915,6 +947,12 @@ function DayCard({
   earlyPickId: string | undefined;
   onEarlyPick: (rideId: string) => void;
   onRebuildDay: () => void;
+  /** そのパークの1日の保存（新しい順） */
+  daySaves: readonly DaySave[];
+  me: PersonId;
+  onSaveDay: () => void;
+  onRestoreDay: (save: DaySave) => void;
+  onDeleteDaySave: (id: string) => void;
   onMove: (id: string, to: { date: string; slot: Slot; method: Method }) => void;
   onRemove: (id: string) => void;
   onZukan: (rideId: string, anchor: string) => void;
@@ -1012,6 +1050,9 @@ function DayCard({
             <button className="mini" onClick={onRebuildDay}>
               🔄 この日を組み直す
             </button>
+            <button className="mini" onClick={onSaveDay}>
+              💾 この日を保存
+            </button>
             <button className={sorting ? "mini on" : "mini"} onClick={() => setSorting(!sorting)} aria-pressed={sorting}>
               {sorting ? "✓ 並べ替えを終える" : "↕ 並べ替え"}
             </button>
@@ -1022,6 +1063,36 @@ function DayCard({
             )}
             {sorting && <small>≡ を押したまま上下に動かすと、時刻もその場で変わります（▲▼でも動かせます）</small>}
           </div>
+        )}
+        {daySaves.length > 0 && (
+          <details className="day-saves">
+            <summary>
+              📂 {parkName(day.morningPark)}の保存 {daySaves.length}件
+            </summary>
+            <ul>
+              {daySaves.map((ds) => (
+                <li key={ds.id}>
+                  <span className="ds-name">
+                    {ds.auto ? "🕘 " : "💾 "}
+                    {ds.name}
+                    <small>
+                      {ds.by === "toshi" ? "Toshi" : "妻"}・{new Date(ds.savedAt).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}・{ds.day.items.length}件
+                    </small>
+                  </span>
+                  <span className="ds-actions">
+                    <button className="mini" onClick={() => onRestoreDay(ds)}>
+                      この日に戻す
+                    </button>
+                    {(ds.by === me || ds.auto) && (
+                      <button className="mini danger" onClick={() => onDeleteDaySave(ds.id)}>
+                        消す
+                      </button>
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </details>
         )}
       </div>
       <div ref={listRef}>
