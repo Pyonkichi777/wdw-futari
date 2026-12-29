@@ -1,0 +1,43 @@
+import { REVIEWS } from "../data/reviews";
+import type { ParkId, Ride } from "../types";
+import { scoreOf } from "./reviewScore";
+
+/**
+ * パークごとの乗り物の人気ランキング。待ち時間の実データ（TouringPlans など）は使わず、次の順で並べる:
+ * 1. ディズニー公式の時短パスの区分（人気が高いほど高い区分になる）: Single Pass専用 → Multi Pass人気グループ → Multi Pass → 時短パスなし
+ * 2. 口コミの件数（多いほど乗る人が多い）
+ * 3. 口コミの★
+ */
+export interface PopularEntry {
+  rank: number;
+  ride: Ride;
+  /** 区分の表示（例: 「Single Pass専用」） */
+  tier: string;
+  /** 口コミの表示（例: 「★4.8・1,973件」）。なければ null */
+  review: string | null;
+}
+
+const tierOf = (r: Ride): { score: number; label: string } => {
+  if (r.lightningLane === "single") return { score: 3, label: "Single Pass専用" };
+  if (r.lightningLane === "multi" && r.multiPassTier === 1) return { score: 2, label: "Multi Pass人気グループ" };
+  if (r.lightningLane === "multi") return { score: 1, label: "Multi Pass" };
+  return { score: 0, label: "時短パスなし" };
+};
+
+export function popularRanking(rides: readonly Ride[], park: ParkId, limit = 10): PopularEntry[] {
+  return rides
+    .filter((r) => r.park === park && r.kind === "ride")
+    .map((r) => {
+      const rv = REVIEWS[r.id];
+      const sc = rv ? scoreOf(rv) : null;
+      return { r, tier: tierOf(r), count: rv?.count ?? 0, rating: sc?.rating ?? 0 };
+    })
+    .sort((a, b) => b.tier.score - a.tier.score || b.count - a.count || b.rating - a.rating || a.r.nameJa.localeCompare(b.r.nameJa, "ja"))
+    .slice(0, limit)
+    .map((x, i) => ({
+      rank: i + 1,
+      ride: x.r,
+      tier: x.tier.label,
+      review: x.rating > 0 ? `★${x.rating.toFixed(1)}・${x.count.toLocaleString("en-US")}件` : null,
+    }));
+}
