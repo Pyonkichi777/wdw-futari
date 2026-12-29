@@ -3023,22 +3023,52 @@ details.rank-group > summary h3 {
   color: var(--warn-text);
 }
 
-/* 上の帯を小さく（2回目から） */
+/* 上の帯を小さく（はじめから。題名とあと○日で1行、ボタンで1行） */
 .top.sky.compact {
-  padding: calc(8px + env(safe-area-inset-top)) 16px 10px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-content: flex-start;
+  gap: 6px 8px;
+  padding: calc(6px + env(safe-area-inset-top)) 16px 8px;
   min-height: 0;
   border-radius: 0 0 18px 18px;
 }
 .top.sky.compact .skyline,
-.top.sky.compact .countdown + * ,
-.top.sky.compact .title-sub {
+.top.sky.compact .countdown + *,
+.top.sky.compact .title-lockup .eyebrow,
+.top.sky.compact .title-lockup .t1 {
   display: none;
 }
-.top.sky.compact h1 {
-  font-size: 1rem;
+.top.sky.compact .title-lockup .t2 {
+  font-size: 1.1rem;
 }
 .top.sky.compact .countdown {
+  margin: 0 0 0 auto;
   font-size: 0.8rem;
+  white-space: nowrap;
+}
+/* 題名の行とボタンの行を分ける */
+.top.sky.compact::after {
+  content: "";
+  display: block;
+  position: static;
+  order: 1;
+  flex: 0 0 100%;
+  height: 0;
+  margin-top: -6px;
+  background: none;
+  animation: none;
+}
+.top.sky.compact > button {
+  order: 2;
+  min-height: 32px;
+  padding: 4px 12px;
+  font-size: 0.72rem;
+}
+.top.sky.compact > .compact-toggle {
+  order: 3;
+  margin-left: auto;
 }
 .compact-toggle {
   position: absolute;
@@ -3055,7 +3085,6 @@ details.rank-group > summary h3 {
 }
 .top.sky.compact .compact-toggle {
   position: static;
-  align-self: center;
 }
 .more-filters > summary,
 details.about > summary {
@@ -4494,12 +4523,18 @@ button.sched-tile:active .sched-icon { transform: scale(0.94); }
 .plan-sticky {
   position: sticky;
   top: 0;
-  z-index: 5;
-  margin: 0 -16px 10px;
+  z-index: 4;
+  /* 時計の下をふさぐ余白の分だけ上に重ねる（貼り付く前に「作戦」の下があかないように） */
+  margin: calc(-1 * env(safe-area-inset-top)) -16px 10px;
   padding: calc(6px + env(safe-area-inset-top)) 16px 6px;
   background: color-mix(in srgb, var(--bg) 92%, transparent);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--line);
+}
+/* 上に重ねた余白の下に見出しが隠れないように、手前に出す */
+.plan > :has(~ .plan-sticky) {
+  position: relative;
+  z-index: 5;
 }
 .plan-sticky .plan-views {
   margin: 0 0 6px;

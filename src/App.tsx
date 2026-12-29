@@ -233,7 +233,7 @@ function Main({ me, store, banner, onSwitch, switchLabel }: { me: PersonId; stor
     saveTheme(t);
     setThemeState(t);
   };
-  // 上の写真の帯は、2回目に開いたときから小さく（写真は残す。押せば大きくできる。端末ごとに覚える）
+  // 上の写真の帯は、はじめから小さく（写真は残す。押せば大きくできる。端末ごとに覚える）
   const [compact, setCompactState] = useState<boolean>(() => readCompact());
   const setCompact = (v: boolean): void => {
     setCompactState(v);
@@ -504,17 +504,13 @@ function Splash({ text }: { text: string }) {
   );
 }
 
-const COMPACT_KEY = "wdw-futari:header-compact";
-/** 初めて開いたときは大きく、2回目からは小さく（自分で切り替えたらそれを覚える） */
+// 「いつも小さく」に変えたときに名前を変えた（前の「大きく」の記憶は引き継がない）
+const COMPACT_KEY = "wdw-futari:header-compact-v2";
+/** はじめから小さく。自分で大きくしたら、それを覚える */
 function readCompact(): boolean {
   try {
-    const v = localStorage.getItem(COMPACT_KEY);
-    if (v === null) {
-      localStorage.setItem(COMPACT_KEY, "1");
-      return false;
-    }
-    return v === "1";
+    return localStorage.getItem(COMPACT_KEY) !== "0";
   } catch {
-    return false;
+    return true;
   }
 }
