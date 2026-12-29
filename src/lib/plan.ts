@@ -67,9 +67,13 @@ export interface Plan {
   fixedParks?: FixedParks;
   /** 本命パークの優先順位（第1優先から）。2人で共有 */
   focusParks?: ParkId[];
+  /** 2人が決めた「このパークの朝イチ（開園前入園）はこれ」（パーク → rideId）。組み直しても、そのパークの日の朝イチにする */
+  earlyPick?: EarlyPick;
   updatedBy: PersonId | null;
   updatedAt: number | null;
 }
+
+export type EarlyPick = Partial<Record<ParkId, string>>;
 
 export const SLOT_ORDER: readonly Slot[] = ["early", "am", "lunch", "pm", "dinner", "night"];
 
@@ -123,7 +127,7 @@ const MEAL_RESERVE = 150;
 /** S・Aは1日の目安をこの分まで超えて入れる */
 const OVER_SA = 60;
 
-interface Entry {
+export interface Entry {
   ride: Ride;
   rank: Rank;
   meal?: MealPeriod;
@@ -191,7 +195,7 @@ const isRideKind = (r: Ride): boolean => r.kind === "ride";
 /** 朝イチに向いている順（Single Pass対象 → 人気グループ → そのほか） */
 const earlyScore = (r: Ride): number => (r.lightningLane === "single" ? 3 : r.multiPassTier === 1 ? 2 : 1);
 
-function placeParkDay(day: DayPlan, pool: Entry[], placed: Set<string>, opts: { allowB: boolean }): void {
+export function placeParkDay(day: DayPlan, pool: Entry[], placed: Set<string>, opts: { allowB: boolean; earlyPick?: EarlyPick; noLimit?: boolean }): void {
   const inPark = pool.filter((e) => !placed.has(e.ride.id) && e.ride.park === day.morningPark && e.ride.kind !== "dining");
   const put = (e: Entry, slot: Slot, method: Method): void => {
     day.items.push({ rideId: e.ride.id, slot, method });
@@ -207,10 +211,14 @@ function placeParkDay(day: DayPlan, pool: Entry[], placed: Set<string>, opts: { 
     return dayTimeline(tmp, (id) => lookup.get(id)).totalMinutes + MEAL_RESERVE;
   };
 
-  // 朝イチ: S→Aの順に、開園前入園できる乗り物から1本
-  const early = inPark
-    .filter((e) => isRideKind(e.ride) && e.ride.earlyEntry && e.rank !== "B")
-    .sort((a, b) => RANK_WEIGHT[b.rank] - RANK_WEIGHT[a.rank] || earlyScore(b.ride) - earlyScore(a.ride) || a.order - b.order)[0];
+  // 朝イチ: 2人が決めたものがあればそれ。なければ S→Aの順に、開園前入園できる乗り物から1本
+  const pickId = opts.earlyPick?.[day.morningPark];
+  const picked = pickId ? inPark.find((e) => e.ride.id === pickId && isRideKind(e.ride) && e.ride.earlyEntry) : undefined;
+  const early =
+    picked ??
+    inPark
+      .filter((e) => isRideKind(e.ride) && e.ride.earlyEntry && e.rank !== "B")
+      .sort((a, b) => RANK_WEIGHT[b.rank] - RANK_WEIGHT[a.rank] || earlyScore(b.ride) - earlyScore(a.ride) || a.order - b.order)[0];
   if (early) put(early, "early", "early");
 
   // Multi Pass を使わない日: 朝イチの次に人気の乗り物（S→A、人気グループ★を先に）を「開園直後に並ぶ」、もう1本を「夜に並ぶ」
@@ -241,8 +249,11 @@ function placeParkDay(day: DayPlan, pool: Entry[], placed: Set<string>, opts: { 
     // 時刻の決まった夜のショー・パレードは時間で外さない
     const timed = e.ride.kind === "night" || e.ride.kind === "parade";
     // 入りきらないとき、外すのはBだけ。S・Aは目安を1時間・2件まで超えて入れ、それでも入らなければ予備日（5/5）へ
-    if (e.rank === "B" && (!opts.allowB || count() >= cap || (!timed && totalWith(e) > DAY_LIMIT_MINUTES))) continue;
-    if (!timed && (count() >= cap + 2 || totalWith(e) > DAY_LIMIT_MINUTES + OVER_SA)) continue;
+    // その日だけ組み直すとき（noLimit）は、入っている予定を減らさない
+    if (!opts.noLimit) {
+      if (e.rank === "B" && (!opts.allowB || count() >= cap || (!timed && totalWith(e) > DAY_LIMIT_MINUTES))) continue;
+      if (!timed && (count() >= cap + 2 || totalWith(e) > DAY_LIMIT_MINUTES + OVER_SA)) continue;
+    }
     const r = e.ride;
     if (r.kind === "ride") {
       if (r.lightningLane === "single") {
@@ -315,7 +326,7 @@ export function buildPlan(
   consensus: readonly ConsensusItem[],
   rideById: (id: string) => Ride | undefined,
   dates: readonly string[],
-  opts: { focusParks?: readonly ParkId[]; excluded?: readonly ExcludedItem[]; crowd?: CrowdFeed | null; fixedParks?: FixedParks; rest?: Readonly<Record<string, RestSetting>>; multiPass?: Readonly<Record<string, true>> } = {},
+  opts: { focusParks?: readonly ParkId[]; excluded?: readonly ExcludedItem[]; crowd?: CrowdFeed | null; fixedParks?: FixedParks; rest?: Readonly<Record<string, RestSetting>>; multiPass?: Readonly<Record<string, true>>; earlyPick?: EarlyPick } = {},
 ): Plan {
   const skip = new Set((opts.excluded ?? []).map((e) => e.rideId));
   const pool: Entry[] = consensus.flatMap((c, order): Entry[] => {
@@ -352,14 +363,14 @@ function placeAll(
   focusParks: readonly ParkId[],
   skip: ReadonlySet<string>,
   rideById: (id: string) => Ride | undefined,
-  opts: { excluded?: readonly ExcludedItem[]; fixedParks?: FixedParks; rest?: Readonly<Record<string, RestSetting>>; multiPass?: Readonly<Record<string, true>> },
+  opts: { excluded?: readonly ExcludedItem[]; fixedParks?: FixedParks; rest?: Readonly<Record<string, RestSetting>>; multiPass?: Readonly<Record<string, true>>; earlyPick?: EarlyPick },
 ): Plan {
   const days: DayPlan[] = dates.slice(0, PARK_IDS.length).map((date, i) => {
     const park = order[i] ?? "MK";
     return { date, morningPark: park, eveningPark: park === "AK" ? "EP" : park, items: [], ...(opts.rest?.[date] ? { rest: opts.rest[date] } : {}), ...(opts.multiPass?.[date] ? { multiPass: true as const } : {}) };
   });
   const placed = new Set<string>();
-  for (const d of days) placeParkDay(d, pool, placed, { allowB: true });
+  for (const d of days) placeParkDay(d, pool, placed, { allowB: true, ...(opts.earlyPick ? { earlyPick: opts.earlyPick } : {}) });
 
   // 予備日: 残ったS・Aがいちばん多いパーク
   const reserveDate = dates[PARK_IDS.length];
@@ -371,7 +382,7 @@ function placeAll(
     const focusBonus = (p: ParkId): number => (focusParks.includes(p) ? PARK_IDS.length - focusParks.indexOf(p) : 0);
     const park = opts.fixedParks?.[reserveDate] ?? [...PARK_IDS].sort((a, b) => left(b) - left(a) || focusBonus(b) - focusBonus(a) || sCount(b) - sCount(a))[0] ?? "MK";
     const reserve: DayPlan = { date: reserveDate, morningPark: park, eveningPark: park, items: [], ...(opts.rest?.[reserveDate] ? { rest: opts.rest[reserveDate] } : {}), ...(opts.multiPass?.[reserveDate] ? { multiPass: true as const } : {}) };
-    placeParkDay(reserve, pool, placed, { allowB: false });
+    placeParkDay(reserve, pool, placed, { allowB: false, ...(opts.earlyPick ? { earlyPick: opts.earlyPick } : {}) });
     days.push(reserve);
   }
 
@@ -388,6 +399,7 @@ function placeAll(
     updatedAt: null,
     ...(opts.fixedParks && Object.keys(opts.fixedParks).length > 0 ? { fixedParks: { ...opts.fixedParks } } : {}),
     ...(focusParks.length > 0 ? { focusParks: [...focusParks] } : {}),
+    ...(opts.earlyPick && Object.keys(opts.earlyPick).length > 0 ? { earlyPick: { ...opts.earlyPick } } : {}),
     ...(opts.excluded && opts.excluded.length > 0 ? { excluded: [...opts.excluded] } : {}),
   };
 }
@@ -446,6 +458,36 @@ export function keepForced(prev: Plan, next: Plan): Plan {
 export const setDayRest = (plan: Plan, date: string, rest: RestSetting): Plan => ({ ...plan, days: plan.days.map((d) => (d.date === date ? { ...d, rest } : d)) });
 
 /** 作戦の日ごとの休憩（組み直すときに日付ごとに引き継ぐ） */
+/**
+ * 朝イチ（開園前入園）に乗るものを決める: そのパークの朝イチとして覚え（組み直しても使う）、その日の朝イチにする。
+ * すでに別の朝イチがあれば、そのまま2本になる（🔴でどちらにするか選ぶ）
+ */
+export function setEarlyPick(plan: Plan, date: string, rideId: string, park: ParkId): Plan {
+  const moved = moveItem(plan, rideId, { date, slot: "early", method: "early" });
+  return { ...moved, earlyPick: { ...(plan.earlyPick ?? {}), [park]: rideId } };
+}
+
+/** 朝イチが2本以上の日に、どれを朝イチにするか選ぶ: 選んだもの以外は午前に回す（並ぶ。乗り方はその後の「この日を組み直す」で決め直す） */
+export function chooseEarly(plan: Plan, date: string, rideId: string, park: ParkId): Plan {
+  return {
+    ...plan,
+    earlyPick: { ...(plan.earlyPick ?? {}), [park]: rideId },
+    days: plan.days.map((d) =>
+      d.date !== date
+        ? d
+        : {
+            ...d,
+            items: d.items.map((i) => {
+              if (i.rideId === rideId) return { ...i, slot: "early" as const, method: "early" as const };
+              if (i.method !== "early" && i.slot !== "early") return i;
+              const { pinned: _p, when: _w, ...x } = i;
+              return { ...x, slot: "am" as const, method: "standby" as const };
+            }),
+          },
+    ),
+  };
+}
+
 /** Multi Pass を使う日（日付 → true）。組み直しても日付ごとに残す */
 export const multiPassByDate = (plan: Plan): Record<string, true> => Object.fromEntries(plan.days.flatMap((d) => (d.multiPass ? [[d.date, true as const]] : [])));
 
@@ -738,6 +780,12 @@ export function parsePlan(data: unknown): Plan {
       const fp: FixedParks = {};
       for (const [k, v] of Object.entries(raw)) if (/^\d{4}-\d{2}-\d{2}$/.test(k) && isPark(v)) fp[k] = v;
       return Object.keys(fp).length > 0 ? { fixedParks: fp } : {};
+    })(),
+    ...(() => {
+      const raw = typeof d.earlyPick === "object" && d.earlyPick !== null ? (d.earlyPick as Record<string, unknown>) : {};
+      const ep: EarlyPick = {};
+      for (const [k, v] of Object.entries(raw)) if (isPark(k) && typeof v === "string") ep[k] = v;
+      return Object.keys(ep).length > 0 ? { earlyPick: ep } : {};
     })(),
     ...(Array.isArray(d.keptLow) && d.keptLow.some((x: unknown) => typeof x === "string") ? { keptLow: d.keptLow.filter((x: unknown): x is string => typeof x === "string") } : {}),
     updatedBy: d.updatedBy === "toshi" || d.updatedBy === "tsuma" ? d.updatedBy : null,
