@@ -4231,3 +4231,9 @@ button.sched-tile:active .sched-icon { transform: scale(0.94); }
   background: #e8e1ff;
   color: #3d2a8a;
 }
+.pass-diff {
+  display: block;
+  margin: 2px 0 0 28px;
+  font-size: 0.78rem;
+  color: var(--muted);
+}

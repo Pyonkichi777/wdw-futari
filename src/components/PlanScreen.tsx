@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointer
 import { LL_LONG, LL_SHORT, LL_VERIFIED_AT, llKind, type LlKind } from "../lib/lightningLane";
 import { RIDES } from "../data/rides";
 import { DAY_LIMIT_MINUTES, TRANSPORT_LABEL, dayTimeline, hoursText, travel } from "../lib/timing";
+import { multiPassDiff } from "../lib/passCompare";
 import { WhereNow, todayInOrlando } from "./WhereNow";
 import { REST_AWAY_OPTIONS, REST_FROM_OPTIONS, SHORT_STAY_MINUTES, canRestIndoor, restOf, withTiming, type RestSetting } from "../lib/rest";
 import { PARKS, parkName } from "../data/parks";
@@ -1585,14 +1586,22 @@ function PassPanel({ plan, onDay, onAll }: { plan: Plan; onDay: (date: string, o
       </p>
       <p className="pass-sub">Multi Pass を使う日だけ ✓（例外。✓した日は、並ぶ予定の一部を Multi Pass の予約に替えます）</p>
       <ul className="pass-days">
-        {plan.days.map((d) => (
-          <li key={d.date}>
-            <label>
-              <input type="checkbox" checked={d.multiPass === true} onChange={(e) => onDay(d.date, e.target.checked)} />
-              {dayLabel(d.date)} {parkName(d.morningPark)}
-            </label>
-          </li>
-        ))}
+        {plan.days.map((d) => {
+          const diff = multiPassDiff(plan, d.date, rideById);
+          return (
+            <li key={d.date}>
+              <label>
+                <input type="checkbox" checked={d.multiPass === true} onChange={(e) => onDay(d.date, e.target.checked)} />
+                {dayLabel(d.date)} {parkName(d.morningPark)}
+              </label>
+              {diff && (
+                <small className="pass-diff">
+                  {d.multiPass ? `使わないと 並ぶ時間が${hoursText(diff.minutes)}増える（2人で約$${diff.price}の節約）` : `使うと 並ぶ時間が${hoursText(diff.minutes)}減る（2人で約$${diff.price}）`}
+                </small>
+              )}
+            </li>
+          );
+        })}
       </ul>
       <p className="pass-sum">
         Single Pass を買う: <strong>{singles.length}本</strong>
@@ -1604,7 +1613,7 @@ function PassPanel({ plan, onDay, onAll }: { plan: Plan; onDay: (date: string, o
           </>
         )}
       </p>
-      <small className="note">値段は日によって変わります（2026年の例: Single Pass 1本1人 最大$25前後、Multi Pass 1人1日 $25〜$39）。買う前に公式アプリで確認してください。</small>
+      <small className="note">並ぶ時間の差はアプリの目安です。値段は日によって変わります（2026年の例: Single Pass 1本1人 最大$25前後、Multi Pass 1人1日 $25〜$39）。買う前に公式アプリで確認してください。</small>
       {mpDays > 0 && (
         <button className="mini" onClick={() => onAll(false)}>
           すべての日で Multi Pass を使わない
